@@ -464,12 +464,22 @@ TEST_CASE("Tree: JSON round-trip and malformed input", "[layout][json]") {
   fails("{\"version\":1,\"root\":{\"session\":-1}}");
   fails("{\"version\":1,\"root\":{\"session\":1.5}}");
   fails("{\"version\":1,\"root\":{\"session\":1}} trailing");
-  fails("{\"version\":1,\"root\":{\"dir\":\"x\",\"first\":{\"session\":1},\"second\":{\"session\":2}}}");
-  fails("{\"version\":1,\"root\":{\"dir\":\"h\",\"ratio\":0.95,\"first\":{\"session\":1},\"second\":{\"session\":2}}}");
-  fails("{\"version\":1,\"root\":{\"dir\":\"h\",\"ratio\":0.02,\"first\":{\"session\":1},\"second\":{\"session\":2}}}");
-  fails("{\"version\":1,\"root\":{\"dir\":\"h\",\"ratio\":\"half\",\"first\":{\"session\":1},\"second\":{\"session\":2}}}");
+  fails(
+      "{\"version\":1,\"root\":{\"dir\":\"x\",\"first\":{\"session\":1},\"second\":{\"session\":2}}"
+      "}");
+  fails(
+      "{\"version\":1,\"root\":{\"dir\":\"h\",\"ratio\":0.95,\"first\":{\"session\":1},\"second\":{"
+      "\"session\":2}}}");
+  fails(
+      "{\"version\":1,\"root\":{\"dir\":\"h\",\"ratio\":0.02,\"first\":{\"session\":1},\"second\":{"
+      "\"session\":2}}}");
+  fails(
+      "{\"version\":1,\"root\":{\"dir\":\"h\",\"ratio\":\"half\",\"first\":{\"session\":1},"
+      "\"second\":{\"session\":2}}}");
   fails("{\"version\":1,\"root\":{\"dir\":\"h\",\"first\":{\"session\":1}}}");
-  fails("{\"version\":1,\"root\":{\"dir\":\"h\",\"first\":{\"session\":1},\"second\":{\"session\":1}}}");
+  fails(
+      "{\"version\":1,\"root\":{\"dir\":\"h\",\"first\":{\"session\":1},\"second\":{\"session\":1}}"
+      "}");
   fails("{\"version\":1,\"root\":{\"session\":1},\"focused\":99}");
   fails("{\"version\":1,\"root\":{\"session\":1},\"zoomed\":99}");
   fails("{\"version\":1,\"root\":{\"dir\":\"h\",\"first\":null,\"second\":{\"session\":2}}}");
@@ -495,9 +505,8 @@ TEST_CASE("Tree: randomized operations preserve invariants", "[layout][property]
         case 1:
         case 2: {
           // Split a random leaf (or root).
-          const NodeId target = leaves.empty() || (rng() % 10 == 0)
-                                    ? tree.root()
-                                    : leaves[rng() % leaves.size()];
+          const NodeId target =
+              leaves.empty() || (rng() % 10 == 0) ? tree.root() : leaves[rng() % leaves.size()];
           const SplitDir dir = (rng() % 2 == 0) ? SplitDir::Horizontal : SplitDir::Vertical;
           const int before = tree.leaf_count();
           const NodeId res = tree.split(target, dir, next_session);

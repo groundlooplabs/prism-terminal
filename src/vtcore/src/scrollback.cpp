@@ -5,9 +5,7 @@
 
 namespace prism::vtcore {
 
-Scrollback::Scrollback(std::size_t capacity) : capacity_(capacity) {
-  ring_.resize(capacity_);
-}
+Scrollback::Scrollback(std::size_t capacity) : capacity_(capacity) { ring_.resize(capacity_); }
 
 void Scrollback::set_capacity(std::size_t capacity) {
   if (capacity == capacity_) return;

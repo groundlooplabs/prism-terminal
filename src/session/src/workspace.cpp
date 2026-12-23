@@ -22,9 +22,8 @@ namespace prism::session {
 namespace {
 
 using LeafRects = std::vector<std::tuple<layout::NodeId, double, double, double, double>>;
-using SplitRects =
-    std::vector<std::tuple<layout::NodeId, layout::SplitDir, double, double, double, double,
-                           double>>;
+using SplitRects = std::vector<
+    std::tuple<layout::NodeId, layout::SplitDir, double, double, double, double, double>>;
 
 void collect_layout(const layout::Tree& tree, layout::NodeId id, double x, double y, double w,
                     double h, LeafRects& leaves, SplitRects& splits) {
@@ -60,8 +59,8 @@ int TabsModel::rowCount(const QModelIndex& parent) const {
 }
 
 QHash<int, QByteArray> TabsModel::roleNames() const {
-  return {{IndexRole, "index"}, {TabIdRole, "tabId"}, {TitleRole, "title"},
-          {ActiveRole, "active"}, {BellRole, "bell"}, {PaneCountRole, "paneCount"}};
+  return {{IndexRole, "index"},   {TabIdRole, "tabId"}, {TitleRole, "title"},
+          {ActiveRole, "active"}, {BellRole, "bell"},   {PaneCountRole, "paneCount"}};
 }
 
 QVariant TabsModel::data(const QModelIndex& index, int role) const {
@@ -81,9 +80,7 @@ QVariant TabsModel::data(const QModelIndex& index, int role) const {
 }
 
 void TabsModel::setTabs(QVariantList tabs) {
-  auto id_of = [](const QVariant& v) {
-    return v.toMap().value(QStringLiteral("tabId")).toUInt();
-  };
+  auto id_of = [](const QVariant& v) { return v.toMap().value(QStringLiteral("tabId")).toUInt(); };
   std::vector<std::uint32_t> old_ids;
   std::vector<std::uint32_t> new_ids;
   for (const QVariant& v : tabs_) old_ids.push_back(id_of(v));
@@ -162,10 +159,17 @@ int PanesModel::rowCount(const QModelIndex& parent) const {
 }
 
 QHash<int, QByteArray> PanesModel::roleNames() const {
-  return {{SessionRole, "session"},   {SessionIdRole, "sessionId"}, {TitleRole, "title"},
-          {FocusedRole, "focused"},   {ZoomedRole, "zoomed"},       {XRole, "x"},
-          {YRole, "y"},               {WRole, "w"},                 {HRole, "h"},
-          {PaneCountRole, "paneCount"}, {BlockCursorRole, "blockCursor"}};
+  return {{SessionRole, "session"},
+          {SessionIdRole, "sessionId"},
+          {TitleRole, "title"},
+          {FocusedRole, "focused"},
+          {ZoomedRole, "zoomed"},
+          {XRole, "x"},
+          {YRole, "y"},
+          {WRole, "w"},
+          {HRole, "h"},
+          {PaneCountRole, "paneCount"},
+          {BlockCursorRole, "blockCursor"}};
 }
 
 QVariant PanesModel::data(const QModelIndex& index, int role) const {
@@ -213,8 +217,8 @@ void PanesModel::setPanes(QVariantList panes) {
   // If the relative order of surviving panes changed, fall back to a reset.
   const std::vector<std::uint32_t> desired_order = new_ids;
   for (int i = static_cast<int>(old_ids.size()) - 1; i >= 0; --i) {
-    if (std::find(desired_order.begin(), desired_order.end(), old_ids[static_cast<std::size_t>(i)]) ==
-        desired_order.end()) {
+    if (std::find(desired_order.begin(), desired_order.end(),
+                  old_ids[static_cast<std::size_t>(i)]) == desired_order.end()) {
       beginRemoveRows(QModelIndex(), i, i);
       panes_.removeAt(i);
       endRemoveRows();
@@ -277,7 +281,7 @@ int DividersModel::rowCount(const QModelIndex& parent) const {
 }
 
 QHash<int, QByteArray> DividersModel::roleNames() const {
-  return {{NodeIdRole, "nodeId"}, {DirRole, "dir"}, {XRole, "x"}, {YRole, "y"},
+  return {{NodeIdRole, "nodeId"}, {DirRole, "dir"}, {XRole, "x"},        {YRole, "y"},
           {WRole, "w"},           {HRole, "h"},     {RatioRole, "ratio"}};
 }
 
@@ -658,7 +662,8 @@ void Workspace::prevTab() {
 void Workspace::moveTab(int from, int to) {
   const int n = static_cast<int>(tabs_.size());
   if (from < 0 || from >= n || to < 0 || to >= n || from == to) return;
-  const std::uint32_t active_tab_id = active_ >= 0 ? tabs_[static_cast<std::size_t>(active_)].tab_id : 0;
+  const std::uint32_t active_tab_id =
+      active_ >= 0 ? tabs_[static_cast<std::size_t>(active_)].tab_id : 0;
   Tab moved = std::move(tabs_[static_cast<std::size_t>(from)]);
   tabs_.erase(tabs_.begin() + from);
   tabs_.insert(tabs_.begin() + to, std::move(moved));
@@ -681,7 +686,8 @@ std::uint32_t Workspace::splitPane(std::uint32_t session_id, bool horizontal) {
   layout::NodeId leaf;
   for (int t = 0; t < static_cast<int>(tabs_.size()); ++t) {
     const int idx = (active_ >= 0) ? ((active_ + t) % static_cast<int>(tabs_.size())) : t;
-    const layout::NodeId found = tabs_[static_cast<std::size_t>(idx)].tree.leaf_for_session(session_id);
+    const layout::NodeId found =
+        tabs_[static_cast<std::size_t>(idx)].tree.leaf_for_session(session_id);
     if (found) {
       tab_index = idx;
       leaf = found;
@@ -693,9 +699,8 @@ std::uint32_t Workspace::splitPane(std::uint32_t session_id, bool horizontal) {
   Session* before = activeSession();
   const std::uint32_t new_id = next_session_id_;
   layout::Tree& tree = tabs_[static_cast<std::size_t>(tab_index)].tree;
-  const layout::NodeId node = tree.split(leaf, horizontal ? layout::SplitDir::Horizontal
-                                                         : layout::SplitDir::Vertical,
-                                         new_id);
+  const layout::NodeId node = tree.split(
+      leaf, horizontal ? layout::SplitDir::Horizontal : layout::SplitDir::Vertical, new_id);
   if (!node) return 0;
   ++next_session_id_;
 
@@ -726,7 +731,8 @@ void Workspace::closePane(std::uint32_t session_id) {
   int tab_index = -1;
   layout::NodeId leaf;
   for (int t = 0; t < static_cast<int>(tabs_.size()); ++t) {
-    const layout::NodeId found = tabs_[static_cast<std::size_t>(t)].tree.leaf_for_session(session_id);
+    const layout::NodeId found =
+        tabs_[static_cast<std::size_t>(t)].tree.leaf_for_session(session_id);
     if (found) {
       tab_index = t;
       leaf = found;
@@ -765,8 +771,7 @@ bool Workspace::undoClosePane() {
   }
   if (undo_timer_ != nullptr) undo_timer_->stop();
   Session* before = activeSession();
-  const layout::NodeId restored =
-      tabs_[static_cast<std::size_t>(idx)].tree.undo_close();
+  const layout::NodeId restored = tabs_[static_cast<std::size_t>(idx)].tree.undo_close();
   pending_close_valid_ = false;
   pending_tab_id_ = 0;
   pending_session_id_ = 0;
@@ -910,7 +915,8 @@ bool Workspace::adoptTab(TabHandle&& handle) {
   for (auto& [sid, session] : handle.sessions) {
     session->setParent(this);
     session->setTerminalSettings(terminal_settings_);
-    if (integration_.theme.has_value()) session->setTheme(*integration_.theme, integration_.theme_serial);
+    if (integration_.theme.has_value())
+      session->setTheme(*integration_.theme, integration_.theme_serial);
     sessions_[sid] = session;
     next_session_id_ = std::max(next_session_id_, sid + 1);
     hookSession(session, sid, tab_id);

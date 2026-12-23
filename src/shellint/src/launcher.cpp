@@ -158,7 +158,7 @@ PreparedLaunch prepare_launch(const pty::Profile& profile, const theme::Theme* t
   fs::create_directories(base, ec);
   if (ec) return out;
   {
-    struct stat st {};
+    struct stat st{};
     if (::lstat(base.c_str(), &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != ::getuid()) {
       return out;
     }
@@ -167,8 +167,7 @@ PreparedLaunch prepare_launch(const pty::Profile& profile, const theme::Theme* t
   fs::remove_all(runtime_dir, ec);
   fs::create_directories(runtime_dir, ec);
   if (ec) return out;
-  fs::permissions(runtime_dir,
-                  fs::perms::owner_all, fs::perm_options::replace, ec);
+  fs::permissions(runtime_dir, fs::perms::owner_all, fs::perm_options::replace, ec);
 
   const fs::path script_dir = runtime_dir / "scripts";
   const fs::path theme_path = runtime_dir / theme_file_name(out.shell_kind);
@@ -177,9 +176,8 @@ PreparedLaunch prepare_launch(const pty::Profile& profile, const theme::Theme* t
   ok = ok && write_file(script_dir / "prism.zsh", embedded::kPrism_zsh);
   ok = ok && write_file(script_dir / "prism.fish", embedded::kPrism_fish);
   if (theme != nullptr) {
-    const std::string snippet =
-        theme->export_shell(export_shell_kind(out.shell_kind), options.theme_serial,
-                            options.respect_user_env);
+    const std::string snippet = theme->export_shell(export_shell_kind(out.shell_kind),
+                                                    options.theme_serial, options.respect_user_env);
     ok = ok && write_file_atomic(theme_path, snippet);
   }
 
@@ -188,7 +186,8 @@ PreparedLaunch prepare_launch(const pty::Profile& profile, const theme::Theme* t
       const std::string rc_path = (script_dir / "prism-bashrc").string();
       const std::string bashrc =
           "# Prism bash wrapper rcfile (generated; user dotfiles are untouched).\n"
-          "if [ -n \"${PRISM_SESSION:-}\" ] && [ \"${PRISM_SHELL_INTEGRATION:-1}\" != \"0\" ]; then\n"
+          "if [ -n \"${PRISM_SESSION:-}\" ] && [ \"${PRISM_SHELL_INTEGRATION:-1}\" != \"0\" ]; "
+          "then\n"
           "  if [ -f \"$HOME/.bashrc\" ]; then . \"$HOME/.bashrc\"; fi\n"
           "  if [ -r \"${PRISM_SHELL_INTEGRATION_DIR:-}/prism.bash\" ]; then\n"
           "    . \"$PRISM_SHELL_INTEGRATION_DIR/prism.bash\"\n"
@@ -198,9 +197,8 @@ PreparedLaunch prepare_launch(const pty::Profile& profile, const theme::Theme* t
           "fi\n";
       ok = ok && write_file(script_dir / "prism-bashrc", bashrc);
       const bool has_rcfile = std::any_of(
-          out.profile.args.begin(), out.profile.args.end(), [](const std::string& a) {
-            return a == "--rcfile" || a.rfind("--rcfile=", 0) == 0;
-          });
+          out.profile.args.begin(), out.profile.args.end(),
+          [](const std::string& a) { return a == "--rcfile" || a.rfind("--rcfile=", 0) == 0; });
       if (ok && !has_rcfile) {
         out.profile.args.insert(out.profile.args.begin(), {"--rcfile", rc_path});
       }
@@ -230,8 +228,8 @@ PreparedLaunch prepare_launch(const pty::Profile& profile, const theme::Theme* t
       // Fish looks for <XDG_DATA_DIRS entry>/fish/vendor_conf.d/*.fish.
       const fs::path vendor = runtime_dir / "fish-data" / "fish" / "vendor_conf.d";
       ok = ok && write_file(vendor / "prism.fish", embedded::kPrism_fish);
-      const std::string current = env_value(out.profile, "XDG_DATA_DIRS")
-                                      .value_or("/usr/local/share:/usr/share");
+      const std::string current =
+          env_value(out.profile, "XDG_DATA_DIRS").value_or("/usr/local/share:/usr/share");
       const std::string data_dir = (runtime_dir / "fish-data").string();
       set_env(out.profile, "XDG_DATA_DIRS", data_dir + ":" + current);
     }

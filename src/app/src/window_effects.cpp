@@ -51,7 +51,7 @@ QRegion roundedWindowRegion(const QSize& size, int radius) {
     for (int i = 0; i <= kSegments; ++i) {
       const double a = (start_deg + 90.0 * i / kSegments) * M_PI / 180.0;
       poly << QPoint(static_cast<int>(std::lround(cx + r * std::cos(a))),
-                      static_cast<int>(std::lround(cy + r * std::sin(a))));
+                     static_cast<int>(std::lround(cy + r * std::sin(a))));
     }
   };
   // Top-left: 180 -> 270 deg, top-right: 270 -> 360, bottom-right: 0 -> 90,
@@ -64,7 +64,7 @@ QRegion roundedWindowRegion(const QSize& size, int radius) {
 }
 
 DecorationMode decorationModeFor(const QString& platform_name, bool frameless,
-                                  bool popup_or_tooltip) {
+                                 bool popup_or_tooltip) {
   if (frameless || popup_or_tooltip) return DecorationMode::None;
   if (platform_name.startsWith(QStringLiteral("wayland"))) return DecorationMode::ClientSide;
   if (platform_name.startsWith(QStringLiteral("xcb"))) return DecorationMode::ServerSide;
@@ -88,8 +88,7 @@ QString decorationModeName(DecorationMode mode) {
   return QStringLiteral("none");
 }
 
-WindowEffects::WindowEffects(QWindow* window, QObject* parent)
-    : QObject(parent), window_(window) {
+WindowEffects::WindowEffects(QWindow* window, QObject* parent) : QObject(parent), window_(window) {
   if (window_ != nullptr) {
     connect(window_, &QWindow::widthChanged, this, [this]() {
       updateMask();
@@ -112,8 +111,7 @@ WindowEffects* WindowEffects::ensure(QWindow* window) {
   return new WindowEffects(window, window);
 }
 
-void WindowEffects::apply(qreal opacity, bool blur, int corner_radius,
-                          bool prefer_client_side) {
+void WindowEffects::apply(qreal opacity, bool blur, int corner_radius, bool prefer_client_side) {
   const qreal o = std::clamp<qreal>(opacity, 0.1, 1.0);
   const int r = std::clamp(corner_radius, 0, 64);
   const bool dirty = !qFuzzyCompare(opacity_ + 1.0, o + 1.0) || blur_ != blur ||

@@ -42,8 +42,8 @@ struct SinkRecorder final : ParserSink {
     csis.push_back({marker, std::string(inter), params, final});
   }
   void osc_dispatch(std::string_view data) override { oscs.emplace_back(data); }
-  void dcs_hook(std::uint8_t marker, std::string_view inter,
-                const std::vector<CsiParam>& params, std::uint8_t final) override {
+  void dcs_hook(std::uint8_t marker, std::string_view inter, const std::vector<CsiParam>& params,
+                std::uint8_t final) override {
     std::string s;
     s.push_back(static_cast<char>(marker));
     s += inter;
@@ -64,7 +64,10 @@ struct SinkRecorder final : ParserSink {
 TEST_CASE("Parser: printable ASCII and C0 controls", "[parser]") {
   SinkRecorder sink;
   Parser p(sink);
-  p.feed(std::string_view("ab\x07" "cd\x1b[31m" "e"));
+  p.feed(
+      std::string_view("ab\x07"
+                       "cd\x1b[31m"
+                       "e"));
   REQUIRE(sink.printed == "abcde");
   REQUIRE(sink.executed == std::vector<std::uint8_t>{0x07});
   REQUIRE(sink.csis.size() == 1);
@@ -146,13 +149,19 @@ TEST_CASE("Parser: C0 executes inside CSI without breaking it", "[parser]") {
 TEST_CASE("Parser: CAN/SUB abort sequences and ESC restarts", "[parser]") {
   SinkRecorder sink;
   Parser p(sink);
-  p.feed(std::string_view("\x1b[12\x18" "3m"));
+  p.feed(
+      std::string_view("\x1b[12\x18"
+                       "3m"));
   REQUIRE(sink.csis.empty());
   REQUIRE(sink.printed == "3m");
-  p.feed(std::string_view("\x1b" "\x1b[31m"));
+  p.feed(
+      std::string_view("\x1b"
+                       "\x1b[31m"));
   REQUIRE(sink.csis.size() == 1);
   REQUIRE(sink.csis.back().params[0].value == 31);
-  p.feed(std::string_view("\x1b[12\x1a" "x"));
+  p.feed(
+      std::string_view("\x1b[12\x1a"
+                       "x"));
   REQUIRE(sink.printed == "3mx");
 }
 
@@ -166,11 +175,15 @@ TEST_CASE("Parser: OSC terminated by BEL and ST, and UTF-8 preserved", "[parser]
   REQUIRE(sink.oscs.size() == 2);
   REQUIRE(sink.oscs[1] == "2;title");
   // ESC inside OSC not followed by '\' cancels the OSC and starts an escape.
-  p.feed(std::string_view("\x1b]2;partial\x1b" "7"));
+  p.feed(
+      std::string_view("\x1b]2;partial\x1b"
+                       "7"));
   REQUIRE(sink.oscs.size() == 2);
   REQUIRE(sink.escapes.back() == "7");
   // CAN cancels OSC without dispatching.
-  p.feed(std::string_view("\x1b]2;drop\x18" "!"));
+  p.feed(
+      std::string_view("\x1b]2;drop\x18"
+                       "!"));
   REQUIRE(sink.oscs.size() == 2);
   REQUIRE(sink.printed == "!");
   REQUIRE(p.at_ground());
@@ -198,10 +211,14 @@ TEST_CASE("Parser: SOS/PM/APC strings are swallowed", "[parser]") {
 TEST_CASE("Parser: raw 8-bit C1 CSI and OSC", "[parser]") {
   SinkRecorder sink;
   Parser p(sink);
-  p.feed(std::string_view("\x9b" "31m"));
+  p.feed(
+      std::string_view("\x9b"
+                       "31m"));
   REQUIRE(sink.csis.size() == 1);
   REQUIRE(sink.csis[0].params[0].value == 31);
-  p.feed(std::string_view("\x9d" "2;hi\x07"));
+  p.feed(
+      std::string_view("\x9d"
+                       "2;hi\x07"));
   REQUIRE(sink.oscs.size() == 1);
   REQUIRE(sink.oscs[0] == "2;hi");
 }
@@ -217,7 +234,9 @@ TEST_CASE("Terminal: UTF-8 sequences incl. split across feeds", "[parser][utf8]"
 
 TEST_CASE("Terminal: invalid UTF-8 becomes U+FFFD", "[parser][utf8]") {
   Terminal t({.rows = 2, .cols = 20});
-  t.feed(std::string_view("a\xff" "b\xc3"));  // invalid lead, truncated seq
+  t.feed(
+      std::string_view("a\xff"
+                       "b\xc3"));  // invalid lead, truncated seq
   t.feed(std::string_view("d"));
   REQUIRE(line(t, 0) == "a\uFFFDb\uFFFDd");
 
@@ -250,7 +269,8 @@ TEST_CASE("Parser: chunk invariance over an escape-heavy stream", "[parser][chun
   check_chunk_invariance(opts, stream, stream.size());
 }
 
-TEST_CASE("Parser: chunk invariance with random bytes (property test)", "[parser][chunk][property]") {
+TEST_CASE("Parser: chunk invariance with random bytes (property test)",
+          "[parser][chunk][property]") {
   std::mt19937 rng(12345);
   std::uniform_int_distribution<int> dist(0, 255);
   const Terminal::Options opts{.rows = 6, .cols = 10, .scrollback_limit = 50};

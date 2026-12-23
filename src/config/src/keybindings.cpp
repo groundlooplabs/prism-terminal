@@ -67,17 +67,38 @@ std::optional<std::string> canonical_key(std::string_view token) {
     if (ok && n >= 1 && n <= 24) return "F" + std::to_string(n);
   }
   static const std::pair<const char*, const char*> names[] = {
-      {"tab", "Tab"},           {"enter", "Enter"},         {"return", "Enter"},
-      {"escape", "Escape"},     {"esc", "Escape"},          {"space", "Space"},
-      {"backspace", "Backspace"}, {"delete", "Delete"},     {"del", "Delete"},
-      {"insert", "Insert"},     {"ins", "Insert"},          {"home", "Home"},
-      {"end", "End"},           {"pageup", "PageUp"},       {"pgup", "PageUp"},
-      {"pagedown", "PageDown"}, {"pgdown", "PageDown"},     {"up", "Up"},
-      {"down", "Down"},         {"left", "Left"},           {"right", "Right"},
-      {"plus", "Plus"},         {"minus", "Minus"},         {"comma", "Comma"},
-      {"period", "Period"},     {"slash", "Slash"},         {"backslash", "Backslash"},
-      {"semicolon", "Semicolon"}, {"quote", "Quote"},       {"backquote", "Backquote"},
-      {"bracketleft", "BracketLeft"}, {"bracketright", "BracketRight"},
+      {"tab", "Tab"},
+      {"enter", "Enter"},
+      {"return", "Enter"},
+      {"escape", "Escape"},
+      {"esc", "Escape"},
+      {"space", "Space"},
+      {"backspace", "Backspace"},
+      {"delete", "Delete"},
+      {"del", "Delete"},
+      {"insert", "Insert"},
+      {"ins", "Insert"},
+      {"home", "Home"},
+      {"end", "End"},
+      {"pageup", "PageUp"},
+      {"pgup", "PageUp"},
+      {"pagedown", "PageDown"},
+      {"pgdown", "PageDown"},
+      {"up", "Up"},
+      {"down", "Down"},
+      {"left", "Left"},
+      {"right", "Right"},
+      {"plus", "Plus"},
+      {"minus", "Minus"},
+      {"comma", "Comma"},
+      {"period", "Period"},
+      {"slash", "Slash"},
+      {"backslash", "Backslash"},
+      {"semicolon", "Semicolon"},
+      {"quote", "Quote"},
+      {"backquote", "Backquote"},
+      {"bracketleft", "BracketLeft"},
+      {"bracketright", "BracketRight"},
       {"equal", "Equal"},
   };
   for (const auto& [name, canonical] : names) {
@@ -158,9 +179,7 @@ std::string KeySequence::to_string() const {
   return out;
 }
 
-bool KeySequence::operator<(const KeySequence& other) const {
-  return chords < other.chords;
-}
+bool KeySequence::operator<(const KeySequence& other) const { return chords < other.chords; }
 
 // ===========================================================================
 // Keybindings trie

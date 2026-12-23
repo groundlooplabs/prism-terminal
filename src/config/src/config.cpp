@@ -102,8 +102,7 @@ struct FieldReaders {
       (void)v;
       const std::string key(k.str());
       if (std::find(known.begin(), known.end(), key) == known.end()) {
-        warnings->push_back("unknown config key: " +
-                            (prefix.empty() ? key : prefix + "." + key));
+        warnings->push_back("unknown config key: " + (prefix.empty() ? key : prefix + "." + key));
       }
     }
   }
@@ -118,8 +117,8 @@ struct FieldReaders {
     out = n->value<bool>().value_or(out);
   }
 
-  void read_string(const toml::table& t, const char* key, const std::string& path,
-                   std::string& out, bool non_empty = false) {
+  void read_string(const toml::table& t, const char* key, const std::string& path, std::string& out,
+                   bool non_empty = false) {
     const toml::node* n = t.get(key);
     if (n == nullptr) return;
     const auto v = n->value<std::string>();
@@ -160,8 +159,8 @@ struct FieldReaders {
     out = v;
   }
 
-  void read_int(const toml::table& t, const char* key, const std::string& path, int& out,
-                int min, int max) {
+  void read_int(const toml::table& t, const char* key, const std::string& path, int& out, int min,
+                int max) {
     const toml::node* n = t.get(key);
     if (n == nullptr) return;
     const auto v = n->value<std::int64_t>();
@@ -195,44 +194,170 @@ Config Config::defaults() {
 const std::vector<SchemaEntry>& config_schema() {
   static const std::vector<SchemaEntry> kSchema = {
       {"appearance.theme", "string", "Appearance", "Theme name", "prism-dark", 0, 0, false, {}},
-      {"appearance.font_family", "string", "Appearance", "Terminal font family", "monospace", 0,
-       0, false, {}},
-      {"appearance.font_size", "double", "Appearance", "Font size (logical pixels)", "14.0", 6.0,
-       72.0, true, {}},
-      {"appearance.line_height", "double", "Appearance", "Line height multiplier", "1.15", 0.8,
-       3.0, true, {}},
-      {"appearance.ligatures", "bool", "Appearance", "Enable programming ligatures", "true", 0, 0,
-       false, {}},
-      {"appearance.padding", "double", "Appearance", "Pane inner padding", "10.0", 0.0, 64.0, true,
+      {"appearance.font_family",
+       "string",
+       "Appearance",
+       "Terminal font family",
+       "monospace",
+       0,
+       0,
+       false,
        {}},
-      {"appearance.opacity", "double", "Appearance", "Window background opacity", "1.0", 0.1, 1.0,
-       true, {}},
-      {"appearance.background_opacity", "double", "Appearance",
-       "Terminal background opacity (text stays opaque)", "1.0", 0.1, 1.0, true, {}},
-      {"appearance.ui_scale", "double", "Appearance", "Scale of the entire UI (1.0 = 100%)",
-       "1.0", 0.5, 3.0, true, {}},
-      {"appearance.blur", "bool", "Appearance", "Request background blur (compositor support)",
-       "false", 0, 0, false, {}},
-      {"appearance.reduce_motion", "bool", "Appearance", "Disable animations", "false", 0, 0,
-       false, {}},
-      {"terminal.scrollback_lines", "int", "Terminal", "Scrollback capacity in lines", "10000", 0,
-       1000000, true, {}},
-      {"terminal.cursor_shape", "enum", "Terminal", "Cursor shape", "block", 0, 0, false,
+      {"appearance.font_size",
+       "double",
+       "Appearance",
+       "Font size (logical pixels)",
+       "14.0",
+       6.0,
+       72.0,
+       true,
+       {}},
+      {"appearance.line_height",
+       "double",
+       "Appearance",
+       "Line height multiplier",
+       "1.15",
+       0.8,
+       3.0,
+       true,
+       {}},
+      {"appearance.ligatures",
+       "bool",
+       "Appearance",
+       "Enable programming ligatures",
+       "true",
+       0,
+       0,
+       false,
+       {}},
+      {"appearance.padding",
+       "double",
+       "Appearance",
+       "Pane inner padding",
+       "10.0",
+       0.0,
+       64.0,
+       true,
+       {}},
+      {"appearance.opacity",
+       "double",
+       "Appearance",
+       "Window background opacity",
+       "1.0",
+       0.1,
+       1.0,
+       true,
+       {}},
+      {"appearance.background_opacity",
+       "double",
+       "Appearance",
+       "Terminal background opacity (text stays opaque)",
+       "1.0",
+       0.1,
+       1.0,
+       true,
+       {}},
+      {"appearance.ui_scale",
+       "double",
+       "Appearance",
+       "Scale of the entire UI (1.0 = 100%)",
+       "1.0",
+       0.5,
+       3.0,
+       true,
+       {}},
+      {"appearance.blur",
+       "bool",
+       "Appearance",
+       "Request background blur (compositor support)",
+       "false",
+       0,
+       0,
+       false,
+       {}},
+      {"appearance.reduce_motion",
+       "bool",
+       "Appearance",
+       "Disable animations",
+       "false",
+       0,
+       0,
+       false,
+       {}},
+      {"terminal.scrollback_lines",
+       "int",
+       "Terminal",
+       "Scrollback capacity in lines",
+       "10000",
+       0,
+       1000000,
+       true,
+       {}},
+      {"terminal.cursor_shape",
+       "enum",
+       "Terminal",
+       "Cursor shape",
+       "block",
+       0,
+       0,
+       false,
        {"block", "underline", "bar"}},
       {"terminal.cursor_blink", "bool", "Terminal", "Blink cursor", "true", 0, 0, false, {}},
-      {"terminal.copy_on_select", "bool", "Terminal", "Copy selection immediately", "false", 0, 0,
-       false, {}},
-      {"terminal.confirm_multiline_paste", "bool", "Terminal",
-       "Confirm pasting multiple lines", "true", 0, 0, false, {}},
+      {"terminal.copy_on_select",
+       "bool",
+       "Terminal",
+       "Copy selection immediately",
+       "false",
+       0,
+       0,
+       false,
+       {}},
+      {"terminal.confirm_multiline_paste",
+       "bool",
+       "Terminal",
+       "Confirm pasting multiple lines",
+       "true",
+       0,
+       0,
+       false,
+       {}},
       {"terminal.bell", "bool", "Terminal", "Visual bell", "true", 0, 0, false, {}},
-      {"shell.integration", "bool", "Shell", "Inject shell integration scripts", "true", 0, 0,
-       false, {}},
-      {"shell.respect_user_env", "bool", "Shell",
-       "Do not override environment variables set by the user", "true", 0, 0, false, {}},
-      {"shell.default_profile", "string", "Shell", "Profile used for new terminals", "default", 0,
-       0, false, {}},
-      {"omarchy.enabled", "bool", "Appearance",
-       "Follow Omarchy theme colors.toml and monospace font live", "false", 0, 0, false, {}},
+      {"shell.integration",
+       "bool",
+       "Shell",
+       "Inject shell integration scripts",
+       "true",
+       0,
+       0,
+       false,
+       {}},
+      {"shell.respect_user_env",
+       "bool",
+       "Shell",
+       "Do not override environment variables set by the user",
+       "true",
+       0,
+       0,
+       false,
+       {}},
+      {"shell.default_profile",
+       "string",
+       "Shell",
+       "Profile used for new terminals",
+       "default",
+       0,
+       0,
+       false,
+       {}},
+      {"omarchy.enabled",
+       "bool",
+       "Appearance",
+       "Follow Omarchy theme colors.toml and monospace font live",
+       "false",
+       0,
+       0,
+       false,
+       {}},
   };
   return kSchema;
 }
@@ -332,7 +457,10 @@ bool Config::set_flat(const std::string& key, const std::string& value, std::str
   else if (key == "omarchy.enabled") {
     if (value == "true") omarchy.enabled = true;
     else if (value == "false") omarchy.enabled = false;
-    else { if (error != nullptr) *error = "omarchy.enabled must be a boolean"; return false; }
+    else {
+      if (error != nullptr) *error = "omarchy.enabled must be a boolean";
+      return false;
+    }
   }
   if (error != nullptr) error->clear();
   return true;
@@ -484,8 +612,7 @@ ConfigParseResult parse_config(std::string_view toml_text) {
     } else {
       rd.read_bool(*t, "integration", "shell.integration", c.shell.integration);
       rd.read_bool(*t, "respect_user_env", "shell.respect_user_env", c.shell.respect_user_env);
-      rd.read_string(*t, "default_profile", "shell.default_profile", c.shell.default_profile,
-                     true);
+      rd.read_string(*t, "default_profile", "shell.default_profile", c.shell.default_profile, true);
       rd.unknown(*t, "shell", {"integration", "respect_user_env", "default_profile"});
     }
   }
@@ -802,8 +929,8 @@ bool ConfigStore::reload() {
     return false;
   }
   const QByteArray data = file.readAll();
-  const ConfigParseResult result = parse_config(
-      std::string_view(data.constData(), static_cast<std::size_t>(data.size())));
+  const ConfigParseResult result =
+      parse_config(std::string_view(data.constData(), static_cast<std::size_t>(data.size())));
   return applyParseResult(result, true);
 }
 

@@ -2,8 +2,8 @@
 #include "prism/app/app_controller.hpp"
 
 #include <QClipboard>
-#include <QDebug>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QEvent>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -165,15 +165,13 @@ void AppController::setTheme(const theme::Theme& theme) {
 }
 
 void AppController::setTerminalSettings(int scrollback_lines, const QString& cursor_shape,
-                                        bool cursor_blink, bool copy_on_select,
-                                        bool visual_bell) {
+                                        bool cursor_blink, bool copy_on_select, bool visual_bell) {
   const int lines = std::max(0, scrollback_lines);
   const QString shape =
       (cursor_shape == QStringLiteral("underline") || cursor_shape == QStringLiteral("bar"))
           ? cursor_shape
           : QStringLiteral("block");
-  const bool changed = terminal_scrollback_lines_ != lines ||
-                       terminal_cursor_shape_ != shape ||
+  const bool changed = terminal_scrollback_lines_ != lines || terminal_cursor_shape_ != shape ||
                        terminal_cursor_blink_ != cursor_blink ||
                        terminal_copy_on_select_ != copy_on_select ||
                        terminal_visual_bell_ != visual_bell;
@@ -244,12 +242,12 @@ void AppController::setUiScale(qreal scale) {
 }
 
 QString AppController::decorationMode() const {
-  return decorationModeName(windowDecorationMode(windows_.empty() ? nullptr : windows_.front().raw));
+  return decorationModeName(
+      windowDecorationMode(windows_.empty() ? nullptr : windows_.front().raw));
 }
 
 void AppController::applyWindowEffectsToAll() {
-  const bool prefer_csd =
-      QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
+  const bool prefer_csd = QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
   for (const WindowEntry& entry : windows_) {
     if (entry.raw == nullptr) continue;
     if (WindowEffects* fx = WindowEffects::ensure(entry.raw)) {

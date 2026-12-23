@@ -14,9 +14,7 @@ namespace prism::app {
 
 namespace {
 
-QString env_string(const char* name) {
-  return QString::fromLocal8Bit(qgetenv(name)).trimmed();
-}
+QString env_string(const char* name) { return QString::fromLocal8Bit(qgetenv(name)).trimmed(); }
 
 QString home_dir() {
   const QString home = env_string("HOME");
@@ -91,9 +89,8 @@ QString OmarchyIntegration::queryMonospaceFont() {
 }
 
 void OmarchyIntegration::setFontQueryForTest(std::function<QString()> query) {
-  font_query_ = query ? std::move(query) : std::function<QString()>([this]() {
-    return queryMonospaceFont();
-  });
+  font_query_ =
+      query ? std::move(query) : std::function<QString()>([]() { return queryMonospaceFont(); });
 }
 
 void OmarchyIntegration::setThemeFile(const QString& path) {

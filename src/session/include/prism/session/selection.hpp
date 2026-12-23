@@ -65,8 +65,7 @@ std::vector<ViewSpan> selection_view_spans(const std::vector<SelectionRange>& ra
 /// '\n', trailing blank cells are trimmed on every line (block mode trims each
 /// row independently; char/word/line join lines in order). If a range selects
 /// only the continuation half of a wide char, the wide char is still copied.
-std::string extract_selection_text(const Selection& selection, int cols,
-                                   const LineLookup& line_at);
+std::string extract_selection_text(const Selection& selection, int cols, const LineLookup& line_at);
 
 /// Text of cells [start_col, end_col) in a row, skipping continuations and
 /// trimming trailing blanks.

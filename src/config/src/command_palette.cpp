@@ -74,9 +74,8 @@ std::vector<FuzzyMatch> fuzzy_filter(std::string_view pattern,
     }
   }
   // Higher score first; ties preserve input order (std::stable_sort).
-  std::stable_sort(out.begin(), out.end(), [](const FuzzyMatch& a, const FuzzyMatch& b) {
-    return a.score > b.score;
-  });
+  std::stable_sort(out.begin(), out.end(),
+                   [](const FuzzyMatch& a, const FuzzyMatch& b) { return a.score > b.score; });
   return out;
 }
 

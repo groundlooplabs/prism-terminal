@@ -9,60 +9,61 @@ QString prism_version() { return QStringLiteral("0.8.0"); }
 
 QString cli_help_text() {
   return QStringLiteral(
-      "Prism %1 — GPU-rendered terminal emulator with live theming\n"
-      "\n"
-      "Usage:\n"
-      "  prism [OPTIONS]\n"
-      "  prism -e <command> [args...]\n"
-      "  prism doctor\n"
-      "  prism msg <command>\n"
-      "  prism --help | --version\n"
-      "\n"
-      "Options:\n"
-      "  --profile <name>          Start with the named shell profile\n"
-      "  -e, --command <cmd...>    Run cmd in the first terminal instead of a\n"
-      "                            shell (everything after -e is the command)\n"
-      "  --working-directory <dir> Start the terminal in this directory\n"
-      "  --config <path>           Use an alternate prism.toml\n"
-      "  --omarchy                 Follow Omarchy colors.toml and font (if available)\n"
-      "  --no-omarchy              Disable Omarchy integration for this process\n"
-      "  --log-level <level>       trace, debug, info, warning, error, critical, off\n"
-      "  -h, --help                Show this help and exit\n"
-      "  -V, --version             Show the version and exit\n"
-      "\n"
-      "Commands:\n"
-      "  doctor                    Check fonts, shells, shell integration, config and display\n"
-      "  msg <command>             Send a command to the running Prism instance\n"
-      "\n"
-      "Remote commands (prism msg <command>):\n"
-      "  new-tab | tab.new         Open a new tab in the running Prism window\n"
-      "  new-window | window.new   Open a new Prism window\n"
-      "  toggle-settings           Open or close the settings panel\n"
-      "  show                      Raise the running Prism window\n"
-      "  <command-id>              Execute any built-in command id (e.g. pane.splitRight)\n"
-      "\n"
-      "Environment:\n"
-      "  PRISM_IPC_SOCKET          Override the single-instance IPC socket path\n"
-      "  PRISM_OMARCHY=1           Enable Omarchy integration\n"
-      "  PRISM_OMARCHY_THEME       Override the Omarchy colors.toml path\n"
-      "  PRISM_REDUCE_MOTION=1     Disable animations\n"
-      "  PRISM_SHELL_INTEGRATION=0 Disable shell integration scripts in spawned shells\n"
-      "  XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR are honoured.\n"
-      "\n"
-      "Files:\n"
-      "  ~/.config/prism/prism.toml\n"
-      "  ~/.config/prism/themes/*.toml\n"
-      "  $XDG_RUNTIME_DIR/prism/<session>/   per-session shell integration + theme\n")
+             "Prism %1 — GPU-rendered terminal emulator with live theming\n"
+             "\n"
+             "Usage:\n"
+             "  prism [OPTIONS]\n"
+             "  prism -e <command> [args...]\n"
+             "  prism doctor\n"
+             "  prism msg <command>\n"
+             "  prism --help | --version\n"
+             "\n"
+             "Options:\n"
+             "  --profile <name>          Start with the named shell profile\n"
+             "  -e, --command <cmd...>    Run cmd in the first terminal instead of a\n"
+             "                            shell (everything after -e is the command)\n"
+             "  --working-directory <dir> Start the terminal in this directory\n"
+             "  --config <path>           Use an alternate prism.toml\n"
+             "  --omarchy                 Follow Omarchy colors.toml and font (if available)\n"
+             "  --no-omarchy              Disable Omarchy integration for this process\n"
+             "  --log-level <level>       trace, debug, info, warning, error, critical, off\n"
+             "  -h, --help                Show this help and exit\n"
+             "  -V, --version             Show the version and exit\n"
+             "\n"
+             "Commands:\n"
+             "  doctor                    Check fonts, shells, shell integration, config and "
+             "display\n"
+             "  msg <command>             Send a command to the running Prism instance\n"
+             "\n"
+             "Remote commands (prism msg <command>):\n"
+             "  new-tab | tab.new         Open a new tab in the running Prism window\n"
+             "  new-window | window.new   Open a new Prism window\n"
+             "  toggle-settings           Open or close the settings panel\n"
+             "  show                      Raise the running Prism window\n"
+             "  <command-id>              Execute any built-in command id (e.g. pane.splitRight)\n"
+             "\n"
+             "Environment:\n"
+             "  PRISM_IPC_SOCKET          Override the single-instance IPC socket path\n"
+             "  PRISM_OMARCHY=1           Enable Omarchy integration\n"
+             "  PRISM_OMARCHY_THEME       Override the Omarchy colors.toml path\n"
+             "  PRISM_REDUCE_MOTION=1     Disable animations\n"
+             "  PRISM_SHELL_INTEGRATION=0 Disable shell integration scripts in spawned shells\n"
+             "  XDG_CONFIG_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR are honoured.\n"
+             "\n"
+             "Files:\n"
+             "  ~/.config/prism/prism.toml\n"
+             "  ~/.config/prism/themes/*.toml\n"
+             "  $XDG_RUNTIME_DIR/prism/<session>/   per-session shell integration + theme\n")
       .arg(prism_version());
 }
 
 namespace {
 
 bool valid_log_level(const QString& level) {
-  static const QSet<QString> levels = {
-      QStringLiteral("trace"), QStringLiteral("debug"), QStringLiteral("info"),
-      QStringLiteral("warning"), QStringLiteral("warn"), QStringLiteral("error"),
-      QStringLiteral("critical"), QStringLiteral("off")};
+  static const QSet<QString> levels = {QStringLiteral("trace"),    QStringLiteral("debug"),
+                                       QStringLiteral("info"),     QStringLiteral("warning"),
+                                       QStringLiteral("warn"),     QStringLiteral("error"),
+                                       QStringLiteral("critical"), QStringLiteral("off")};
   return levels.contains(level.toLower());
 }
 
@@ -85,8 +86,8 @@ CliOptions parse_cli(int argc, char** argv) {
         out.error = QStringLiteral("msg requires a command (e.g. prism msg new-tab)");
         return out;
       }
-      if (parts.size() == 1 && (parts[0] == QLatin1String("--help") ||
-                                parts[0] == QLatin1String("-h"))) {
+      if (parts.size() == 1 &&
+          (parts[0] == QLatin1String("--help") || parts[0] == QLatin1String("-h"))) {
         out.help = true;
         return out;
       }
@@ -185,8 +186,9 @@ CliOptions parse_cli(int argc, char** argv) {
       if (!take_value(name, inline_value, has_inline, &out.log_level)) return out;
       out.log_level = out.log_level.toLower();
       if (!valid_log_level(out.log_level)) {
-        out.error = QStringLiteral("invalid --log-level '%1' (expected trace, debug, info, "
-                                   "warning, error, critical or off)")
+        out.error = QStringLiteral(
+                        "invalid --log-level '%1' (expected trace, debug, info, "
+                        "warning, error, critical or off)")
                         .arg(out.log_level);
         return out;
       }

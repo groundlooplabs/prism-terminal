@@ -12,11 +12,11 @@
 #include <QMetaObject>
 #include <QMouseEvent>
 #include <QQuickWindow>
-#include <QScreen>
 #include <QSGGeometryNode>
 #include <QSGTexture>
 #include <QSGTextureMaterial>
 #include <QSGVertexColorMaterial>
+#include <QScreen>
 #include <QTimer>
 #include <QUrl>
 #include <QWheelEvent>
@@ -58,10 +58,9 @@ class TintedAtlas {
 
   struct KeyHash {
     std::size_t operator()(const Key& k) const noexcept {
-      std::uint64_t h = (static_cast<std::uint64_t>(k.rgba) << 32) ^
-                        (static_cast<std::uint64_t>(k.font) << 24) ^
-                        (static_cast<std::uint64_t>(k.glyph_id) << 4) ^
-                        static_cast<std::uint64_t>(k.subpixel);
+      std::uint64_t h =
+          (static_cast<std::uint64_t>(k.rgba) << 32) ^ (static_cast<std::uint64_t>(k.font) << 24) ^
+          (static_cast<std::uint64_t>(k.glyph_id) << 4) ^ static_cast<std::uint64_t>(k.subpixel);
       h ^= h >> 33;
       h *= 0xff51afd7ed558ccdULL;
       h ^= h >> 33;
@@ -75,8 +74,7 @@ class TintedAtlas {
 
   /// Ensure a tinted version of glyph (font, glyph_id, subpixel) in `color`
   /// exists in the tinted atlas and return its rectangle.
-  GlyphInfo ensure(FontEngine& engine, int font, std::uint32_t glyph_id, int subpixel,
-                   QRgb color) {
+  GlyphInfo ensure(FontEngine& engine, int font, std::uint32_t glyph_id, int subpixel, QRgb color) {
     Key key;
     key.rgba = static_cast<std::uint32_t>(color);
     key.font = font;
@@ -186,8 +184,7 @@ struct ColorQuad {
   std::uint8_t r, g, b, a;
 };
 
-void append_quad(std::vector<ColorQuad>& out, float x, float y, float w, float h,
-                 const QColor& c) {
+void append_quad(std::vector<ColorQuad>& out, float x, float y, float w, float h, const QColor& c) {
   if (w <= 0.0f || h <= 0.0f) return;
   out.push_back({x, y, w, h, static_cast<std::uint8_t>(c.red()),
                  static_cast<std::uint8_t>(c.green()), static_cast<std::uint8_t>(c.blue()),
@@ -199,8 +196,8 @@ struct GlyphRequest {
   std::uint32_t glyph_id = 0;
   int subpixel = 0;
   QRgb color = 0;
-  float x = 0.0f;       // logical cell left
-  float row_y = 0.0f;   // logical row top
+  float x = 0.0f;      // logical cell left
+  float row_y = 0.0f;  // logical row top
 };
 
 struct GlyphQuad {
@@ -271,9 +268,8 @@ void TerminalView::setSession(session::Session* session) {
   session_ = session;
   if (session_) {
     connect(session_, &session::Session::snapshotReady, this, &TerminalView::onSnapshotReady);
-    connect(session_, &session::Session::textCopied, this, [this](const QString& text) {
-      emit copied(text);
-    });
+    connect(session_, &session::Session::textCopied, this,
+            [this](const QString& text) { emit copied(text); });
     onSnapshotReady();
   } else {
     snapshot_.reset();
@@ -338,8 +334,7 @@ void TerminalView::smoothScrollBy(int lines) {
     session_->scrollBy(lines);
     return;
   }
-  if (smooth_scroll_remaining_ != 0 &&
-      ((lines > 0) != (smooth_scroll_remaining_ > 0))) {
+  if (smooth_scroll_remaining_ != 0 && ((lines > 0) != (smooth_scroll_remaining_ > 0))) {
     smooth_scroll_remaining_ = lines;
   } else {
     smooth_scroll_remaining_ += lines;
@@ -489,8 +484,7 @@ void TerminalView::geometryChange(const QRectF& new_geometry, const QRectF& old_
 
 void TerminalView::onWindowChanged(QQuickWindow* window) {
   if (window != nullptr) {
-    connect(window, &QQuickWindow::screenChanged, this,
-            [this](QScreen*) { rebuildFont(); });
+    connect(window, &QQuickWindow::screenChanged, this, [this](QScreen*) { rebuildFont(); });
     rebuildFont();
   }
 }
@@ -639,8 +633,7 @@ QSGNode* TerminalView::updatePaintNode(QSGNode* old_node, UpdatePaintNodeData*) 
 
   auto resolve = [&](const vtcore::Color& c, bool is_fg, bool bold) -> QColor {
     switch (c.kind()) {
-      case vtcore::Color::Kind::Default:
-        return is_fg ? foreground_ : background_;
+      case vtcore::Color::Kind::Default: return is_fg ? foreground_ : background_;
       case vtcore::Color::Kind::Indexed: {
         int idx = c.index();
         if (is_fg && bold && idx < 8) idx += 8;
@@ -658,18 +651,20 @@ QSGNode* TerminalView::updatePaintNode(QSGNode* old_node, UpdatePaintNodeData*) 
   const auto& cur = snapshot->cursor;
   const int cursor_view_row = cur.row + snapshot->scroll_offset;
   const bool cursor_visible = snapshot->modes.cursor_visible && cursor_blink_on_ &&
-                              cursor_view_row >= 0 && cursor_view_row < grid_rows &&
-                              cur.col >= 0 && cur.col < grid_cols;
+                              cursor_view_row >= 0 && cursor_view_row < grid_rows && cur.col >= 0 &&
+                              cur.col < grid_cols;
   const bool block_cursor = cursor_visible && snapshot->cursor_shape == vtcore::CursorShape::Block;
 
   const float underline_y_off = static_cast<float>(fm.underline_offset * inv_dpr);
-  const float underline_thick = std::max(1.0f, static_cast<float>(fm.underline_thickness * inv_dpr));
+  const float underline_thick =
+      std::max(1.0f, static_cast<float>(fm.underline_thickness * inv_dpr));
   const float strike_off = static_cast<float>(fm.strikeout_offset * inv_dpr);
   const float strike_thick = std::max(1.0f, static_cast<float>(fm.strikeout_thickness * inv_dpr));
 
   // Reserve conservative space.
   if (grid_rows > 0 && grid_cols > 0) {
-    const std::size_t cells = static_cast<std::size_t>(grid_rows) * static_cast<std::size_t>(grid_cols);
+    const std::size_t cells =
+        static_cast<std::size_t>(grid_rows) * static_cast<std::size_t>(grid_cols);
     bg_quads.reserve(bg_quads.size() + cells);
     fg_quads.reserve(fg_quads.size() + cells);
     requests.reserve(cells);
@@ -701,8 +696,7 @@ QSGNode* TerminalView::updatePaintNode(QSGNode* old_node, UpdatePaintNodeData*) 
         fg.setBlue(fg.blue() * 2 / 3);
       }
 
-      const bool on_block_cursor =
-          block_cursor && r == cursor_view_row && c == cur.col;
+      const bool on_block_cursor = block_cursor && r == cursor_view_row && c == cur.col;
       if (bg != background_) {
         append_quad(bg_quads, x, row_top, cell_w, cell_h, bg);
       }
@@ -737,9 +731,8 @@ QSGNode* TerminalView::updatePaintNode(QSGNode* old_node, UpdatePaintNodeData*) 
       if (!continuation) {
         // Text decorations.
         if (attrs.underline != vtcore::UnderlineStyle::None) {
-          QColor uc = attrs.underline_color.is_default()
-                          ? fg
-                          : resolve(attrs.underline_color, true, false);
+          QColor uc =
+              attrs.underline_color.is_default() ? fg : resolve(attrs.underline_color, true, false);
           const float uy = baseline + underline_y_off;
           append_quad(fg_quads, x, uy, span_w, underline_thick, uc);
           if (attrs.underline == vtcore::UnderlineStyle::Double) {
@@ -754,8 +747,7 @@ QSGNode* TerminalView::updatePaintNode(QSGNode* old_node, UpdatePaintNodeData*) 
         }
 
         if (!attrs.hidden() && cell.codepoint != 0) {
-          const QRgb glyph_color =
-              on_block_cursor ? background_.rgba() : fg.rgba();
+          const QRgb glyph_color = on_block_cursor ? background_.rgba() : fg.rgba();
           const bool bold = attrs.bold();
           const bool italic = attrs.italic();
           // Subpixel bucket from fractional device-space cell origin.
@@ -839,8 +831,8 @@ QSGNode* TerminalView::updatePaintNode(QSGNode* old_node, UpdatePaintNodeData*) 
     const std::uint64_t gen_before = tinted_->generation();
     bool restart = false;
     for (const auto& req : requests) {
-      const GlyphInfo info = tinted_->ensure(*font_, req.font, req.glyph_id, req.subpixel,
-                                             req.color);
+      const GlyphInfo info =
+          tinted_->ensure(*font_, req.font, req.glyph_id, req.subpixel, req.color);
       if (tinted_->generation() != gen_before) {
         restart = true;
         break;
@@ -990,21 +982,16 @@ void TerminalView::sendKeyToSession(const QKeyEvent* event) {
     return in;
   };
   auto send = [&](const std::string& bytes) {
-    if (!bytes.empty()) session_->write(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())));
+    if (!bytes.empty())
+      session_->write(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())));
   };
 
   vtcore::Key vk = vtcore::Key::None;
   switch (key) {
     case Qt::Key_Return:
-    case Qt::Key_Enter:
-      vk = keypad ? vtcore::Key::KeypadEnter : vtcore::Key::Enter;
-      break;
-    case Qt::Key_Tab:
-      vk = vtcore::Key::Tab;
-      break;
-    case Qt::Key_Backtab:
-      vk = vtcore::Key::Tab;
-      break;
+    case Qt::Key_Enter: vk = keypad ? vtcore::Key::KeypadEnter : vtcore::Key::Enter; break;
+    case Qt::Key_Tab: vk = vtcore::Key::Tab; break;
+    case Qt::Key_Backtab: vk = vtcore::Key::Tab; break;
     case Qt::Key_Backspace: vk = vtcore::Key::Backspace; break;
     case Qt::Key_Escape: vk = vtcore::Key::Escape; break;
     case Qt::Key_Up: vk = vtcore::Key::Up; break;
@@ -1118,26 +1105,19 @@ void TerminalView::inputMethodEvent(QInputMethodEvent* event) {
 
 QVariant TerminalView::inputMethodQuery(Qt::InputMethodQuery query) const {
   switch (query) {
-    case Qt::ImEnabled:
-      return true;
+    case Qt::ImEnabled: return true;
     case Qt::ImCursorRectangle: {
       const int row = snapshot_ ? snapshot_->cursor.row + snapshot_->scroll_offset : 0;
       const int col = snapshot_ ? snapshot_->cursor.col : 0;
       return QRectF(cellPosition(row, col), QSizeF(cellWidth(), cellHeight()));
     }
-    case Qt::ImAnchorRectangle:
-      return inputMethodQuery(Qt::ImCursorRectangle);
-    case Qt::ImSurroundingText:
-      return QString();
-    case Qt::ImCurrentSelection:
-      return QString();
+    case Qt::ImAnchorRectangle: return inputMethodQuery(Qt::ImCursorRectangle);
+    case Qt::ImSurroundingText: return QString();
+    case Qt::ImCurrentSelection: return QString();
     case Qt::ImCursorPosition:
-    case Qt::ImAnchorPosition:
-      return 0;
-    case Qt::ImHints:
-      return static_cast<int>(Qt::ImhNoPredictiveText);
-    default:
-      return QQuickItem::inputMethodQuery(query);
+    case Qt::ImAnchorPosition: return 0;
+    case Qt::ImHints: return static_cast<int>(Qt::ImhNoPredictiveText);
+    default: return QQuickItem::inputMethodQuery(query);
   }
 }
 
@@ -1236,8 +1216,7 @@ void TerminalView::selectWordAt(int row, int col) {
 void TerminalView::selectLineAt(int row, int col) {
   if (!session_ || !snapshot_) return;
   const std::uint64_t line = snapshot_->first_view_line + static_cast<std::uint64_t>(row);
-  session_->setSelection(session::SelectionMode::Line, line, 0, line,
-                         std::max(0, cols_ - 1));
+  session_->setSelection(session::SelectionMode::Line, line, 0, line, std::max(0, cols_ - 1));
   (void)col;
 }
 
@@ -1467,8 +1446,8 @@ void TerminalView::mouseMoveEvent(QMouseEvent* event) {
   }
 
   // Auto-scroll when dragging outside the grid vertically.
-  if (event->position().y() < padding_ && snapshot_->scroll_offset <
-                                               static_cast<int>(snapshot_->scrollback_lines)) {
+  if (event->position().y() < padding_ &&
+      snapshot_->scroll_offset < static_cast<int>(snapshot_->scrollback_lines)) {
     session_->scrollBy(3);
   } else if (event->position().y() > height() - padding_ && snapshot_->scroll_offset > 0) {
     session_->scrollBy(-3);
@@ -1554,8 +1533,8 @@ void TerminalView::wheelEvent(QWheelEvent* event) {
     return;
   }
   const QPoint delta = event->angleDelta();
-  const int steps = delta.y() != 0 ? (delta.y() > 0 ? 1 : -1)
-                                   : (event->pixelDelta().y() > 0 ? 1 : -1);
+  const int steps =
+      delta.y() != 0 ? (delta.y() > 0 ? 1 : -1) : (event->pixelDelta().y() > 0 ? 1 : -1);
   const int count = std::max(1, std::abs(delta.y()) / 120);
   const bool shift = event->modifiers().testFlag(Qt::ShiftModifier);
 
@@ -1565,8 +1544,8 @@ void TerminalView::wheelEvent(QWheelEvent* event) {
       vtcore::MouseInput in;
       in.type = vtcore::MouseEventType::Wheel;
       if (delta.x() != 0 && delta.y() == 0) {
-        in.button = delta.x() > 0 ? vtcore::MouseButton::WheelRight
-                                  : vtcore::MouseButton::WheelLeft;
+        in.button =
+            delta.x() > 0 ? vtcore::MouseButton::WheelRight : vtcore::MouseButton::WheelLeft;
       } else {
         in.button = steps > 0 ? vtcore::MouseButton::WheelUp : vtcore::MouseButton::WheelDown;
       }

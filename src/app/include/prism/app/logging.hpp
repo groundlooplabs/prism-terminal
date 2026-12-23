@@ -37,8 +37,8 @@ bool log_severity_enabled(LogSeverity severity);
 LogLevel install_logging(const QString& level = QString());
 void uninstall_logging();
 
-using LogSink = std::function<void(LogLevel severity, const QString& category,
-                                  const QString& message)>;
+using LogSink =
+    std::function<void(LogLevel severity, const QString& category, const QString& message)>;
 /// Route formatted messages to `sink` instead of stderr (unit tests). Pass
 /// empty to restore stderr. Filtering still uses current_log_level().
 void set_log_sink_for_test(LogSink sink);

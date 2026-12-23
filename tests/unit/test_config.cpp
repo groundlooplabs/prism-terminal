@@ -300,7 +300,8 @@ TEST_CASE("Config: validation errors", "[config][toml]") {
   parse_err("[[profiles]]\nshell = \"/bin/sh\"\n");  // missing name
   {
     const auto r = parse_err(
-        "[[profiles]]\nname = \"dup\"\n[[profiles]]\nname = \"dup\"\n[shell]\ndefault_profile = \"dup\"\n");
+        "[[profiles]]\nname = \"dup\"\n[[profiles]]\nname = \"dup\"\n[shell]\ndefault_profile = "
+        "\"dup\"\n");
     REQUIRE(has_error_containing(r, "duplicate profile"));
   }
   parse_err("profiles = []\n");
@@ -309,7 +310,9 @@ TEST_CASE("Config: validation errors", "[config][toml]") {
   parse_err("[[profiles]]\nname = \"a\"\nenv = { X = 5 }\n");
   parse_err("[keybindings]\n\"NotAKey+++\" = \"tab.new\"\n");
   parse_err("[keybindings]\n\"F5\" = \"\"\n");
-  parse_err("[keybindings]\n\"F5\" = \"tab.new\"\n\"Ctrl+K\" = \"tab.close\"\n\"Ctrl+K Ctrl+T\" = \"tab.new\"\n");
+  parse_err(
+      "[keybindings]\n\"F5\" = \"tab.new\"\n\"Ctrl+K\" = \"tab.close\"\n\"Ctrl+K Ctrl+T\" = "
+      "\"tab.new\"\n");
   parse_err("keybindings = 5\n");
 }
 
@@ -322,7 +325,7 @@ TEST_CASE("Config: build_keybindings merges user overrides onto defaults", "[con
 
   c.keybindings["Ctrl+Shift+T"] = "pane.splitRight";
   c.keybindings["F6"] = "tab.new";
-  c.keybindings["Ctrl+K Ctrl+W"] = "tab.next";  // override existing chord
+  c.keybindings["Ctrl+K Ctrl+W"] = "tab.next";     // override existing chord
   c.keybindings["Ctrl+Shift+E F5"] = "pane.zoom";  // extend a default prefix
   c.keybindings["not a key"] = "tab.new";          // invalid: skipped + warning
   std::vector<std::string> warnings;

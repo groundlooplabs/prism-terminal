@@ -13,12 +13,12 @@
 #include <cstring>
 #include <fstream>
 #include <memory>
-#include <vector>
 #include <system_error>
+#include <vector>
 
 #include <fcntl.h>
-#include <pwd.h>
 #include <pty.h>
+#include <pwd.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -73,8 +73,8 @@ std::string default_shell() {
   if (const char* env = std::getenv("SHELL"); env != nullptr && env[0] != '\0') {
     if (::access(env, X_OK) == 0) return env;
   }
-  if (const passwd* pw = ::getpwuid(::getuid()); pw != nullptr && pw->pw_shell != nullptr &&
-                                                   pw->pw_shell[0] != '\0') {
+  if (const passwd* pw = ::getpwuid(::getuid());
+      pw != nullptr && pw->pw_shell != nullptr && pw->pw_shell[0] != '\0') {
     if (::access(pw->pw_shell, X_OK) == 0) return pw->pw_shell;
   }
   for (const auto& shell : available_shells()) {
@@ -204,7 +204,7 @@ bool Process::spawn(const Profile& profile, int rows, int cols, std::string* err
   // kill the new shell with exit 127: fall back to the inherited directory.
   std::string cwd = profile.cwd;
   if (!cwd.empty()) {
-    struct stat st {};
+    struct stat st{};
     if (::stat(cwd.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) cwd.clear();
   }
 
@@ -219,7 +219,7 @@ bool Process::spawn(const Profile& profile, int rows, int cols, std::string* err
   env_entries.reserve(profile.env.size());
   for (const auto& kv : profile.env) env_entries.push_back(kv.first + "=" + kv.second);
 
-  struct winsize ws {};
+  struct winsize ws{};
   ws.ws_row = static_cast<unsigned short>(rows);
   ws.ws_col = static_cast<unsigned short>(cols);
   ws.ws_xpixel = 0;
@@ -232,8 +232,8 @@ bool Process::spawn(const Profile& profile, int rows, int cols, std::string* err
   sigset_t block_mask;
   sigset_t old_mask;
   sigemptyset(&block_mask);
-  for (int sig : {SIGPIPE, SIGINT, SIGQUIT, SIGHUP, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU,
-                  SIGCHLD, SIGWINCH}) {
+  for (int sig :
+       {SIGPIPE, SIGINT, SIGQUIT, SIGHUP, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU, SIGCHLD, SIGWINCH}) {
     sigaddset(&block_mask, sig);
   }
   (void)::sigprocmask(SIG_BLOCK, &block_mask, &old_mask);
@@ -254,8 +254,8 @@ bool Process::spawn(const Profile& profile, int rows, int cols, std::string* err
     // a multithreaded process; this path keeps allocations to a minimum.
     // Restore default signal dispositions inherited from the GUI app, then
     // unblock pending signals (now delivered with default actions).
-    for (int sig : {SIGPIPE, SIGINT, SIGQUIT, SIGHUP, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU,
-                    SIGCHLD, SIGWINCH}) {
+    for (int sig : {SIGPIPE, SIGINT, SIGQUIT, SIGHUP, SIGTERM, SIGTSTP, SIGTTIN, SIGTTOU, SIGCHLD,
+                    SIGWINCH}) {
       ::signal(sig, SIG_DFL);
     }
     (void)::sigprocmask(SIG_SETMASK, &old_mask, nullptr);
@@ -332,7 +332,7 @@ void Process::resize(int rows, int cols) {
   if (impl_->master_fd < 0) return;
   if (rows < 1) rows = 1;
   if (cols < 1) cols = 1;
-  struct winsize ws {};
+  struct winsize ws{};
   ws.ws_row = static_cast<unsigned short>(rows);
   ws.ws_col = static_cast<unsigned short>(cols);
   // The kernel delivers SIGWINCH to the pty's foreground process group when
@@ -396,11 +396,7 @@ bool Process::is_running() const noexcept { return impl_->running; }
 int Process::pid() const noexcept { return impl_->child_pid; }
 int Process::read_fd() const noexcept { return impl_->master_fd; }
 
-void Process::set_data_handler(DataHandler handler) {
-  impl_->data_handler = std::move(handler);
-}
-void Process::set_exit_handler(ExitHandler handler) {
-  impl_->exit_handler = std::move(handler);
-}
+void Process::set_data_handler(DataHandler handler) { impl_->data_handler = std::move(handler); }
+void Process::set_exit_handler(ExitHandler handler) { impl_->exit_handler = std::move(handler); }
 
 }  // namespace prism::pty

@@ -56,8 +56,8 @@ void message_handler(QtMsgType type, const QMessageLogContext& context, const QS
   const LogLevel level = static_cast<LogLevel>(g_level.load(std::memory_order_relaxed));
   if (!fatal && !log_severity_enabled(sev)) return;
 
-  const QString category = context.category != nullptr ? QString::fromUtf8(context.category)
-                                                       : QStringLiteral("default");
+  const QString category =
+      context.category != nullptr ? QString::fromUtf8(context.category) : QStringLiteral("default");
   LogSink sink;
   {
     std::lock_guard<std::mutex> lock(g_sink_mutex);
@@ -69,8 +69,8 @@ void message_handler(QtMsgType type, const QMessageLogContext& context, const QS
     const QByteArray ts = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs).toUtf8();
     const QByteArray cat = category.toUtf8();
     const QByteArray msg = message.toUtf8();
-    std::fprintf(stderr, "%s %-5s [%s] %s\n", ts.constData(), severity_label(sev),
-                 cat.constData(), msg.constData());
+    std::fprintf(stderr, "%s %-5s [%s] %s\n", ts.constData(), severity_label(sev), cat.constData(),
+                 msg.constData());
     std::fflush(stderr);
   }
   if (fatal) std::abort();
@@ -135,8 +135,6 @@ void set_log_sink_for_test(LogSink sink) {
   g_sink = std::move(sink);
 }
 
-void set_log_level_for_test(LogLevel level) {
-  g_level.store(static_cast<int>(level));
-}
+void set_log_level_for_test(LogLevel level) { g_level.store(static_cast<int>(level)); }
 
 }  // namespace prism::app

@@ -36,8 +36,8 @@ void append_utf8(std::string& out, char32_t cp) {
 namespace {
 
 bool is_blank_cell(const Cell& c) {
-  return c.codepoint == ' ' && (c.width == 1 || c.width == 0) &&
-         c.attrs == Attributes{} && c.combining == 0;
+  return c.codepoint == ' ' && (c.width == 1 || c.width == 0) && c.attrs == Attributes{} &&
+         c.combining == 0;
 }
 
 }  // namespace

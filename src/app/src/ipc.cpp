@@ -50,14 +50,15 @@ bool IpcServer::listen(const QString& socket_name, QString* error) {
   const QFileInfo info(socket_name_);
   const QString dir = info.absolutePath();
   if (!dir.isEmpty() && !QDir().mkpath(dir)) {
-    if (error != nullptr) *error = QStringLiteral("cannot create IPC socket directory: %1").arg(dir);
+    if (error != nullptr)
+      *error = QStringLiteral("cannot create IPC socket directory: %1").arg(dir);
     return false;
   }
   // The socket directory must be private to us. With XDG_RUNTIME_DIR this is
   // already true; the /tmp fallback is world-writable territory, so refuse a
   // directory owned by someone else and tighten permissions on our own.
   if (!dir.isEmpty()) {
-    struct stat st {};
+    struct stat st{};
     const QByteArray dir_path = QFile::encodeName(dir);
     if (::lstat(dir_path.constData(), &st) != 0 || !S_ISDIR(st.st_mode) ||
         st.st_uid != ::getuid()) {
@@ -122,7 +123,8 @@ bool sendIpcMessage(const QString& command, QString* error, int timeout_ms) {
   const QByteArray payload = command.trimmed().toUtf8() + '\n';
   socket.write(payload);
   if (!socket.waitForBytesWritten(timeout_ms)) {
-    if (error != nullptr) *error = QStringLiteral("failed to send command: %1").arg(socket.errorString());
+    if (error != nullptr)
+      *error = QStringLiteral("failed to send command: %1").arg(socket.errorString());
     socket.abort();
     return false;
   }

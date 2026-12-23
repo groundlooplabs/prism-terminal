@@ -268,7 +268,9 @@ TEST_CASE("Launcher: live theme update rewrites theme file and removes stamp", "
 
   // Fake the shell having sourced the theme.
   const fs::path stamp = fs::path(launch.runtime_dir) / "theme.stamp";
-  { std::ofstream(stamp) << "x"; }
+  {
+    std::ofstream(stamp) << "x";
+  }
   REQUIRE(fs::exists(stamp));
 
   theme.palette[1] = {0x11, 0x22, 0x33};

@@ -137,18 +137,14 @@ class Workspace : public QObject {
   pty::Profile defaultProfile() const { return default_profile_; }
   /// Shell integration / theme settings applied to every session created by
   /// this workspace (including restored sessions and detached/adopted tabs).
-  void setShellIntegration(const ShellIntegrationSettings& settings) {
-    integration_ = settings;
-  }
+  void setShellIntegration(const ShellIntegrationSettings& settings) { integration_ = settings; }
   const ShellIntegrationSettings& shellIntegration() const { return integration_; }
   /// Update integration/theme settings and push live theme updates to all
   /// existing sessions (their next prompt re-sources the theme file).
   void applyShellIntegration(const ShellIntegrationSettings& settings);
   /// Terminal behavior settings (scrollback/cursor) applied to every session
   /// in this workspace, including sessions created/restored afterwards.
-  void setTerminalSettings(const TerminalSettings& settings) {
-    terminal_settings_ = settings;
-  }
+  void setTerminalSettings(const TerminalSettings& settings) { terminal_settings_ = settings; }
   void applyTerminalSettings(const TerminalSettings& settings);
   TerminalSettings terminalSettings() const { return terminal_settings_; }
   /// Grace period for undo of pane close (default 5000 ms; tests may shorten).

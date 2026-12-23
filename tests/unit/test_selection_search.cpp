@@ -32,9 +32,10 @@ struct Page {
     int col = 0;
     for (char32_t cp : to_codepoints(text)) {
       if (col >= cols) break;
-      const bool wide = cp >= 0x1100 && cp <= 0x115F ? true
-                        : (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3) ||
-                              (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFF00 && cp <= 0xFF60);
+      const bool wide = cp >= 0x1100 && cp <= 0x115F
+                            ? true
+                            : (cp >= 0x2E80 && cp <= 0xA4CF) || (cp >= 0xAC00 && cp <= 0xD7A3) ||
+                                  (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFF00 && cp <= 0xFF60);
       if (wide && col + 1 < cols) {
         row.cells[static_cast<std::size_t>(col)].codepoint = cp;
         row.cells[static_cast<std::size_t>(col)].width = 2;
@@ -61,8 +62,7 @@ struct Page {
         out.push_back(((b & 0x1F) << 6) | (static_cast<unsigned char>(s[i + 1]) & 0x3F));
         i += 2;
       } else if ((b & 0xF0) == 0xE0 && i + 2 < s.size()) {
-        out.push_back(((b & 0x0F) << 12) |
-                      ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) |
+        out.push_back(((b & 0x0F) << 12) | ((static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6) |
                       (static_cast<unsigned char>(s[i + 2]) & 0x3F));
         i += 3;
       } else {
@@ -191,11 +191,9 @@ TEST_CASE("Selection: wide characters and continuation cells", "[selection]") {
   REQUIRE(extract_selection_text(make_sel(SelectionMode::Char, 0, 0, 0, 3), 10, page.fn()) ==
           "a中b");
   // Selecting only the continuation half still copies the wide char.
-  REQUIRE(extract_selection_text(make_sel(SelectionMode::Char, 0, 2, 0, 2), 10, page.fn()) ==
-          "中");
+  REQUIRE(extract_selection_text(make_sel(SelectionMode::Char, 0, 2, 0, 2), 10, page.fn()) == "中");
   // Selecting up to the lead half includes the continuation (whole char).
-  REQUIRE(extract_selection_text(make_sel(SelectionMode::Char, 0, 1, 0, 1), 10, page.fn()) ==
-          "中");
+  REQUIRE(extract_selection_text(make_sel(SelectionMode::Char, 0, 1, 0, 1), 10, page.fn()) == "中");
   // Word selection treats the wide char as a word char.
   REQUIRE(extract_selection_text(make_sel(SelectionMode::Word, 0, 2, 0, 2), 10, page.fn()) ==
           "a中b");
@@ -287,7 +285,7 @@ TEST_CASE("Selection: integration with Terminal grid", "[selection][terminal]") 
     if (line >= first_screen) {
       const auto r = line - first_screen;
       return r < static_cast<std::uint64_t>(t.grid().rows()) ? &t.grid().row(static_cast<int>(r))
-                                                              : nullptr;
+                                                             : nullptr;
     }
     const auto& sb = t.scrollback();
     if (sb.size() == 0 || line < sb.first_line()) return nullptr;

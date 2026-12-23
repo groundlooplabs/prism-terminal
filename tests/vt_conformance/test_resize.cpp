@@ -36,7 +36,9 @@ TEST_CASE("Resize: shrinking rows pushes top lines into scrollback", "[resize]")
 
 TEST_CASE("Resize: shrinking rows keeps a top-row cursor visible", "[resize]") {
   Terminal t({.rows = 5, .cols = 5});
-  t.feed("\x1b[H" "top");
+  t.feed(
+      "\x1b[H"
+      "top");
   t.resize(2, 5);
   REQUIRE(t.scrollback().empty());
   REQUIRE(lines(t) == std::vector<std::string>{"top", ""});
@@ -105,9 +107,8 @@ TEST_CASE("Resize: hard line breaks stay hard", "[resize]") {
   t.resize(4, 6);
   // "hello" / "world!" / "third " + "line h" + "ere an" + "d more"
   REQUIRE(t.scrollback().size() >= 1);
-  const std::string all = t.scrollback().at(t.scrollback().size() - 1).cells[0].codepoint == 'd'
-                              ? "d more"
-                              : "";
+  const std::string all =
+      t.scrollback().at(t.scrollback().size() - 1).cells[0].codepoint == 'd' ? "d more" : "";
   (void)all;
   REQUIRE(line(t, 0) == "third");
   REQUIRE(line(t, 1) == "line h");
@@ -162,7 +163,9 @@ TEST_CASE("Resize: scrollback lines participate in reflow", "[resize]") {
 TEST_CASE("Resize: alternate screen resizes without reflow", "[resize][altscreen]") {
   Terminal t({.rows = 3, .cols = 10});
   t.feed("primary line long enough to wrap");
-  t.feed("\x1b[?1049h" "0123456789");
+  t.feed(
+      "\x1b[?1049h"
+      "0123456789");
   REQUIRE(t.modes().alt_screen);
   t.resize(3, 5);
   REQUIRE(t.modes().alt_screen);

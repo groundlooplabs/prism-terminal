@@ -33,14 +33,14 @@ struct FontOptions {
 };
 
 struct FontMetrics {
-  double cell_width = 0.0;          ///< integer-rounded monospace advance
-  double cell_height = 0.0;         ///< integer line height
-  double ascent = 0.0;              ///< cell top -> baseline (pixels)
-  double descent = 0.0;             ///< baseline -> cell bottom (pixels, positive)
-  double underline_offset = 0.0;    ///< baseline -> underline center (down, positive)
-  double underline_thickness = 0.0; ///< pixels
-  double strikeout_offset = 0.0;    ///< baseline -> strikethrough (up, positive)
-  double strikeout_thickness = 0.0; ///< pixels
+  double cell_width = 0.0;           ///< integer-rounded monospace advance
+  double cell_height = 0.0;          ///< integer line height
+  double ascent = 0.0;               ///< cell top -> baseline (pixels)
+  double descent = 0.0;              ///< baseline -> cell bottom (pixels, positive)
+  double underline_offset = 0.0;     ///< baseline -> underline center (down, positive)
+  double underline_thickness = 0.0;  ///< pixels
+  double strikeout_offset = 0.0;     ///< baseline -> strikethrough (up, positive)
+  double strikeout_thickness = 0.0;  ///< pixels
 };
 
 /// Rasterized glyph rectangle in the atlas. Returned by value.

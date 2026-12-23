@@ -254,7 +254,9 @@ struct Terminal::Impl final : ParserSink {
   }
 
   Grid& active_grid_view() { return modes.alt_screen ? alt_grid_view : primary_grid_view; }
-  const Grid& active_grid_view() const { return modes.alt_screen ? alt_grid_view : primary_grid_view; }
+  const Grid& active_grid_view() const {
+    return modes.alt_screen ? alt_grid_view : primary_grid_view;
+  }
   Screen& active() { return modes.alt_screen ? alt : primary; }
   const Screen& active() const { return modes.alt_screen ? alt : primary; }
   Cursor& cur() { return modes.alt_screen ? alt_cursor : primary_cursor; }
@@ -350,8 +352,7 @@ struct Terminal::Impl final : ParserSink {
       }
     }
     for (int r = top; r <= bottom - n; ++r) {
-      s.lines[static_cast<std::size_t>(r)] =
-          std::move(s.lines[static_cast<std::size_t>(r + n)]);
+      s.lines[static_cast<std::size_t>(r)] = std::move(s.lines[static_cast<std::size_t>(r + n)]);
       s.lines[static_cast<std::size_t>(r)].dirty = true;
     }
     for (int r = bottom - n + 1; r <= bottom; ++r) {
@@ -369,8 +370,7 @@ struct Terminal::Impl final : ParserSink {
     n = clamp_int(n, 0, region);
     if (n == 0) return;
     for (int r = bottom; r >= top + n; --r) {
-      s.lines[static_cast<std::size_t>(r)] =
-          std::move(s.lines[static_cast<std::size_t>(r - n)]);
+      s.lines[static_cast<std::size_t>(r)] = std::move(s.lines[static_cast<std::size_t>(r - n)]);
       s.lines[static_cast<std::size_t>(r)].dirty = true;
     }
     for (int r = top; r < top + n; ++r) {
@@ -628,8 +628,7 @@ struct Terminal::Impl final : ParserSink {
     Screen& s = active();
     n = std::min(n, scroll_bottom - c.row + 1);
     for (int r = scroll_bottom; r >= c.row + n; --r) {
-      s.lines[static_cast<std::size_t>(r)] =
-          std::move(s.lines[static_cast<std::size_t>(r - n)]);
+      s.lines[static_cast<std::size_t>(r)] = std::move(s.lines[static_cast<std::size_t>(r - n)]);
       s.lines[static_cast<std::size_t>(r)].dirty = true;
     }
     for (int r = c.row; r < c.row + n; ++r) {
@@ -647,8 +646,7 @@ struct Terminal::Impl final : ParserSink {
     Screen& s = active();
     n = std::min(n, scroll_bottom - c.row + 1);
     for (int r = c.row; r <= scroll_bottom - n; ++r) {
-      s.lines[static_cast<std::size_t>(r)] =
-          std::move(s.lines[static_cast<std::size_t>(r + n)]);
+      s.lines[static_cast<std::size_t>(r)] = std::move(s.lines[static_cast<std::size_t>(r + n)]);
       s.lines[static_cast<std::size_t>(r)].dirty = true;
     }
     for (int r = scroll_bottom - n + 1; r <= scroll_bottom; ++r) {
@@ -785,7 +783,8 @@ struct Terminal::Impl final : ParserSink {
         break;
       case 9:
         if (enable) modes.mouse_reporting = MouseReporting::X10;
-        else if (modes.mouse_reporting == MouseReporting::X10) modes.mouse_reporting = MouseReporting::None;
+        else if (modes.mouse_reporting == MouseReporting::X10)
+          modes.mouse_reporting = MouseReporting::None;
         break;
       case 25: modes.cursor_visible = enable; break;
       case 47: set_alt_screen(enable, false, false); break;
@@ -795,11 +794,13 @@ struct Terminal::Impl final : ParserSink {
       case 1004: modes.focus_events = enable; break;
       case 1005:
         if (enable) modes.mouse_encoding = MouseEncoding::Utf8;
-        else if (modes.mouse_encoding == MouseEncoding::Utf8) modes.mouse_encoding = MouseEncoding::Default;
+        else if (modes.mouse_encoding == MouseEncoding::Utf8)
+          modes.mouse_encoding = MouseEncoding::Default;
         break;
       case 1006:
         if (enable) modes.mouse_encoding = MouseEncoding::Sgr;
-        else if (modes.mouse_encoding == MouseEncoding::Sgr) modes.mouse_encoding = MouseEncoding::Default;
+        else if (modes.mouse_encoding == MouseEncoding::Sgr)
+          modes.mouse_encoding = MouseEncoding::Default;
         break;
       case 1047: set_alt_screen(enable, !enable, false); break;
       case 1048:
@@ -925,26 +926,46 @@ struct Terminal::Impl final : ParserSink {
           case 27: attr.set(Attributes::kReverse, false); break;
           case 28: attr.set(Attributes::kHidden, false); break;
           case 29: attr.set(Attributes::kStrikethrough, false); break;
-          case 30: case 31: case 32: case 33: case 34: case 35: case 36: case 37:
-            attr.fg = Color::indexed(static_cast<std::uint8_t>(v - 30));
-            break;
+          case 30:
+          case 31:
+          case 32:
+          case 33:
+          case 34:
+          case 35:
+          case 36:
+          case 37: attr.fg = Color::indexed(static_cast<std::uint8_t>(v - 30)); break;
           case 38: parse_extended(i, attr.fg); break;
           case 39: attr.fg = Color{}; break;
-          case 40: case 41: case 42: case 43: case 44: case 45: case 46: case 47:
-            attr.bg = Color::indexed(static_cast<std::uint8_t>(v - 40));
-            break;
+          case 40:
+          case 41:
+          case 42:
+          case 43:
+          case 44:
+          case 45:
+          case 46:
+          case 47: attr.bg = Color::indexed(static_cast<std::uint8_t>(v - 40)); break;
           case 48: parse_extended(i, attr.bg); break;
           case 49: attr.bg = Color{}; break;
           case 53: attr.set(Attributes::kOverline); break;
           case 55: attr.set(Attributes::kOverline, false); break;
           case 58: parse_extended(i, attr.underline_color); break;
           case 59: attr.underline_color = Color{}; break;
-          case 90: case 91: case 92: case 93: case 94: case 95: case 96: case 97:
-            attr.fg = Color::indexed(static_cast<std::uint8_t>(v - 90 + 8));
-            break;
-          case 100: case 101: case 102: case 103: case 104: case 105: case 106: case 107:
-            attr.bg = Color::indexed(static_cast<std::uint8_t>(v - 100 + 8));
-            break;
+          case 90:
+          case 91:
+          case 92:
+          case 93:
+          case 94:
+          case 95:
+          case 96:
+          case 97: attr.fg = Color::indexed(static_cast<std::uint8_t>(v - 90 + 8)); break;
+          case 100:
+          case 101:
+          case 102:
+          case 103:
+          case 104:
+          case 105:
+          case 106:
+          case 107: attr.bg = Color::indexed(static_cast<std::uint8_t>(v - 100 + 8)); break;
           default: break;
         }
       } else {
@@ -1008,8 +1029,7 @@ struct Terminal::Impl final : ParserSink {
       case 0x0F:  // SI
         use_g1 = false;
         break;
-      default:
-        break;
+      default: break;
     }
   }
 
@@ -1025,9 +1045,7 @@ struct Terminal::Impl final : ParserSink {
           index_down();
           break;
         }
-        case 'H':
-          tabs[static_cast<std::size_t>(cur().col)] = true;
-          break;
+        case 'H': tabs[static_cast<std::size_t>(cur().col)] = true; break;
         case 'M': reverse_index(); break;
         case 'c': reset(); break;
         case '=':
@@ -1038,8 +1056,7 @@ struct Terminal::Impl final : ParserSink {
           modes.application_keypad = false;
           if (observer != nullptr) observer->on_mode_changed(66, false, false);
           break;
-        case '\\':
-          break;  // ST outside a string: ignore
+        case '\\': break;  // ST outside a string: ignore
         default: break;
       }
       return;
@@ -1141,13 +1158,34 @@ struct Terminal::Impl final : ParserSink {
       // DECSCUSR: CSI Ps SP q
       const int v = arg(0, 0);
       switch (v) {
-        case 0: cursor_shape = CursorShape::Block; cursor_blink = true; break;
-        case 1: cursor_shape = CursorShape::Block; cursor_blink = true; break;
-        case 2: cursor_shape = CursorShape::Block; cursor_blink = false; break;
-        case 3: cursor_shape = CursorShape::Underline; cursor_blink = true; break;
-        case 4: cursor_shape = CursorShape::Underline; cursor_blink = false; break;
-        case 5: cursor_shape = CursorShape::Bar; cursor_blink = true; break;
-        case 6: cursor_shape = CursorShape::Bar; cursor_blink = false; break;
+        case 0:
+          cursor_shape = CursorShape::Block;
+          cursor_blink = true;
+          break;
+        case 1:
+          cursor_shape = CursorShape::Block;
+          cursor_blink = true;
+          break;
+        case 2:
+          cursor_shape = CursorShape::Block;
+          cursor_blink = false;
+          break;
+        case 3:
+          cursor_shape = CursorShape::Underline;
+          cursor_blink = true;
+          break;
+        case 4:
+          cursor_shape = CursorShape::Underline;
+          cursor_blink = false;
+          break;
+        case 5:
+          cursor_shape = CursorShape::Bar;
+          cursor_blink = true;
+          break;
+        case 6:
+          cursor_shape = CursorShape::Bar;
+          cursor_blink = false;
+          break;
         default: break;
       }
       touch();
@@ -1170,14 +1208,14 @@ struct Terminal::Impl final : ParserSink {
         set_cursor_pos(std::max(lo, c.row - n), c.col);
         break;
       }
-      case 'B':  // CUD
+      case 'B':    // CUD
       case 'e': {  // VPR
         const int n = count(0, 1, rows);
         const int hi = (c.row >= scroll_top && c.row <= scroll_bottom) ? scroll_bottom : rows - 1;
         set_cursor_pos(std::min(hi, c.row + n), c.col);
         break;
       }
-      case 'C':  // CUF
+      case 'C':    // CUF
       case 'a': {  // HPR
         const int n = count(0, 1, cols);
         set_cursor_pos(c.row, std::min(cols - 1, c.col + n));
@@ -1200,7 +1238,7 @@ struct Terminal::Impl final : ParserSink {
         set_cursor_pos(std::max(lo, c.row - n), 0);
         break;
       }
-      case 'G':  // CHA
+      case 'G':    // CHA
       case '`': {  // HPA
         const int n = count(0, 1, cols);
         set_cursor_pos(c.row, clamp_int(n - 1, 0, cols - 1));
@@ -1212,7 +1250,7 @@ struct Terminal::Impl final : ParserSink {
         set_cursor_pos(row, c.col);
         break;
       }
-      case 'H':  // CUP
+      case 'H':    // CUP
       case 'f': {  // HVP
         const int r = count(0, 1, rows);
         const int col = count(1, 1, cols);
@@ -1297,7 +1335,7 @@ struct Terminal::Impl final : ParserSink {
         break;
       }
       case 'u': restore_cursor(); break;  // SCORC
-      case 't': {  // Window manipulation (minimal)
+      case 't': {                         // Window manipulation (minimal)
         const int op = arg(0, 0);
         if (op == 18) {
           reply("\x1b[8;" + std::to_string(rows) + ";" + std::to_string(cols) + "t");
@@ -1320,7 +1358,8 @@ struct Terminal::Impl final : ParserSink {
   void osc_dispatch(std::string_view data) override {
     const auto sep = data.find(';');
     const std::string_view code = data.substr(0, sep == std::string_view::npos ? data.size() : sep);
-    const std::string_view rest = sep == std::string_view::npos ? std::string_view{} : data.substr(sep + 1);
+    const std::string_view rest =
+        sep == std::string_view::npos ? std::string_view{} : data.substr(sep + 1);
 
     if (code == "0" || code == "2") {
       title = detail::sanitize_title(rest);
@@ -1367,7 +1406,8 @@ struct Terminal::Impl final : ParserSink {
         for (auto tok : split_semicolons(rest)) {
           const int idx = parse_uint(tok, -1);
           if (idx >= 0 && idx <= 255) {
-            palette[static_cast<std::size_t>(idx)] = make_default_palette()[static_cast<std::size_t>(idx)];
+            palette[static_cast<std::size_t>(idx)] =
+                make_default_palette()[static_cast<std::size_t>(idx)];
             if (observer != nullptr) {
               observer->on_palette_changed(idx, Color::rgb(palette[static_cast<std::size_t>(idx)]));
             }
@@ -1415,8 +1455,10 @@ struct Terminal::Impl final : ParserSink {
 
     if (code == "8") {
       const auto sep2 = rest.find(';');
-      const std::string_view params = rest.substr(0, sep2 == std::string_view::npos ? rest.size() : sep2);
-      const std::string_view uri = sep2 == std::string_view::npos ? std::string_view{} : rest.substr(sep2 + 1);
+      const std::string_view params =
+          rest.substr(0, sep2 == std::string_view::npos ? rest.size() : sep2);
+      const std::string_view uri =
+          sep2 == std::string_view::npos ? std::string_view{} : rest.substr(sep2 + 1);
       hyperlink_uri = std::string(uri);
       hyperlink_id = std::string(params);
       current_link = intern_link(hyperlink_uri);
@@ -1426,8 +1468,10 @@ struct Terminal::Impl final : ParserSink {
 
     if (code == "52") {
       const auto sep2 = rest.find(';');
-      std::string_view selection = rest.substr(0, sep2 == std::string_view::npos ? rest.size() : sep2);
-      const std::string_view payload = sep2 == std::string_view::npos ? std::string_view{} : rest.substr(sep2 + 1);
+      std::string_view selection =
+          rest.substr(0, sep2 == std::string_view::npos ? rest.size() : sep2);
+      const std::string_view payload =
+          sep2 == std::string_view::npos ? std::string_view{} : rest.substr(sep2 + 1);
       if (selection.empty()) selection = "c";
       if (payload == "?") {
         if (observer != nullptr) observer->on_clipboard_query(selection);
@@ -1459,7 +1503,8 @@ struct Terminal::Impl final : ParserSink {
     }
   }
 
-  void dcs_hook(std::uint8_t, std::string_view, const std::vector<CsiParam>&, std::uint8_t) override {}
+  void dcs_hook(std::uint8_t, std::string_view, const std::vector<CsiParam>&,
+                std::uint8_t) override {}
   void dcs_put(std::uint8_t) override {}
   void dcs_unhook() override {}
 
@@ -1670,7 +1715,8 @@ struct Terminal::Impl final : ParserSink {
     const int total = static_cast<int>(physical.size());
     const int overflow = std::max(0, total - new_rows);
     Scrollback new_sb(opts.scrollback_limit);
-    for (int i = 0; i < overflow; ++i) new_sb.push(std::move(physical[static_cast<std::size_t>(i)]));
+    for (int i = 0; i < overflow; ++i)
+      new_sb.push(std::move(physical[static_cast<std::size_t>(i)]));
     std::vector<Row> screen;
     screen.reserve(static_cast<std::size_t>(new_rows));
     for (int i = overflow; i < total && static_cast<int>(screen.size()) < new_rows; ++i) {

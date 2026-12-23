@@ -131,8 +131,7 @@ class TerminalView : public QQuickItem {
   Q_INVOKABLE void scrollBy(int lines);
   /// Jump to the previous (< 0) or next (> 0) OSC 133 prompt mark.
   Q_INVOKABLE void jumpToPrompt(int direction);
-  Q_INVOKABLE void search(const QString& pattern, bool regex = false,
-                          bool case_sensitive = false);
+  Q_INVOKABLE void search(const QString& pattern, bool regex = false, bool case_sensitive = false);
   Q_INVOKABLE void searchNext();
   Q_INVOKABLE void searchPrevious();
   Q_INVOKABLE void clearSearch();

@@ -646,8 +646,7 @@ std::optional<Tree> Tree::from_json(std::string_view json, std::string* error) {
   }
   const auto version_it = doc.object.find("version");
   std::uint32_t version = 0;
-  if (version_it == doc.object.end() || !parse_u32(version_it->second, version) ||
-      version != 1) {
+  if (version_it == doc.object.end() || !parse_u32(version_it->second, version) || version != 1) {
     set_error("unsupported or missing version (expected 1)");
     return std::nullopt;
   }
@@ -683,8 +682,7 @@ std::optional<Tree> Tree::from_json(std::string_view json, std::string* error) {
       build_error = "split node requires dir \"h\" or \"v\"";
       return 0;
     }
-    const SplitDir dir =
-        dir_it->second.string == "h" ? SplitDir::Horizontal : SplitDir::Vertical;
+    const SplitDir dir = dir_it->second.string == "h" ? SplitDir::Horizontal : SplitDir::Vertical;
     float ratio = 0.5F;
     const auto ratio_it = v.object.find("ratio");
     if (ratio_it != v.object.end()) {

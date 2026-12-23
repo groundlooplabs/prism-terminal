@@ -10,11 +10,11 @@
 #include <csignal>
 #include <cstring>
 #include <fstream>
-#include <stdlib.h>
 #include <string>
+#include <vector>
+#include <stdlib.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#include <vector>
 
 #include "prism/app/crash.hpp"
 #include "prism/app/doctor.hpp"
@@ -174,8 +174,8 @@ TEST_CASE("Doctor: reports fonts, shells, integration, config and display", "[do
   const std::string text = format_doctor_report(report);
   INFO(text);
   REQUIRE_FALSE(report.checks.empty());
-  REQUIRE(report.ok_count() == static_cast<int>(report.checks.size()) -
-                                   report.warn_count() - report.fail_count());
+  REQUIRE(report.ok_count() ==
+          static_cast<int>(report.checks.size()) - report.warn_count() - report.fail_count());
 
   auto find = [&](const std::string& name) -> const DoctorCheck* {
     for (const auto& c : report.checks) {

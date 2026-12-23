@@ -28,18 +28,13 @@ class ParserSink {
   virtual void print(char32_t codepoint) = 0;
   /// A C0/C1 control character (0x00..0x1F, 0x7F is ignored, 0x80..0x9F).
   virtual void execute(std::uint8_t byte) = 0;
-  virtual void esc_dispatch(std::uint8_t final,
-                            std::string_view intermediates) = 0;
-  virtual void csi_dispatch(std::uint8_t private_marker,
-                            std::string_view intermediates,
-                            const std::vector<CsiParam>& params,
-                            std::uint8_t final) = 0;
+  virtual void esc_dispatch(std::uint8_t final, std::string_view intermediates) = 0;
+  virtual void csi_dispatch(std::uint8_t private_marker, std::string_view intermediates,
+                            const std::vector<CsiParam>& params, std::uint8_t final) = 0;
   /// OSC payload without the introducer/terminator (raw bytes).
   virtual void osc_dispatch(std::string_view data) = 0;
-  virtual void dcs_hook(std::uint8_t private_marker,
-                        std::string_view intermediates,
-                        const std::vector<CsiParam>& params,
-                        std::uint8_t final) = 0;
+  virtual void dcs_hook(std::uint8_t private_marker, std::string_view intermediates,
+                        const std::vector<CsiParam>& params, std::uint8_t final) = 0;
   virtual void dcs_put(std::uint8_t byte) = 0;
   virtual void dcs_unhook() = 0;
 };
@@ -54,8 +49,8 @@ class Parser {
   /// Feed bytes. Any byte count is allowed, including zero and one-byte chunks.
   void feed(std::span<const std::byte> bytes);
   void feed(std::string_view bytes) {
-    feed(std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()),
-                                    bytes.size()));
+    feed(
+        std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size()));
   }
   /// Abort any in-progress sequence and return to ground (does not reset the
   /// sink). Called by Terminal::reset().
@@ -116,8 +111,8 @@ class Parser {
   bool any_param_ = false;
   CsiParam cur_;
   std::uint8_t private_marker_ = 0;
-  bool osc_esc_ = false;         // ESC seen inside OSC: waiting for '\'
-  bool dcs_esc_ = false;         // ESC seen inside DCS
+  bool osc_esc_ = false;  // ESC seen inside OSC: waiting for '\'
+  bool dcs_esc_ = false;  // ESC seen inside DCS
   bool string_overflow_ = false;
 
   static void append_utf8(std::string& out, char32_t cp);

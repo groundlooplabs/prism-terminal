@@ -110,7 +110,8 @@ inline std::string cell_text(const Terminal& t, int r, int c) {
 
 /// Feed `input` as one chunk and as `chunk_size` pieces; REQUIRE both yield
 /// the same grid, cursor, modes, scrollback and replies.
-inline void check_chunk_invariance(Terminal::Options opts, std::string_view input, std::size_t chunk_size) {
+inline void check_chunk_invariance(Terminal::Options opts, std::string_view input,
+                                   std::size_t chunk_size) {
   RecordingObserver obs_whole;
   Terminal whole(opts);
   whole.set_observer(&obs_whole);

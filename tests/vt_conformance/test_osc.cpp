@@ -127,7 +127,9 @@ TEST_CASE("OSC 0/2: titles are stripped of control characters", "[osc][security]
   RecordingObserver obs;
   Terminal t;
   t.set_observer(&obs);
-  t.feed("\x1b]2;ev\x01il\x7f\xc2\x9b" "title\x07");
+  t.feed(
+      "\x1b]2;ev\x01il\x7f\xc2\x9b"
+      "title\x07");
   REQUIRE(t.title() == "eviltitle");
 }
 
@@ -142,7 +144,9 @@ TEST_CASE("OSC 8: hyperlinks", "[osc]") {
   REQUIRE(obs.hyperlinks[0].first == "https://example.com/x");
   REQUIRE(obs.hyperlinks[0].second == "id=abc");
 
-  t.feed("\x1b]8;;\x1b\\" " after");
+  t.feed(
+      "\x1b]8;;\x1b\\"
+      " after");
   REQUIRE(t.hyperlink_uri().empty());
   REQUIRE(t.hyperlink_id().empty());
   REQUIRE(obs.hyperlinks.size() == 2);

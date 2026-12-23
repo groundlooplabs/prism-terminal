@@ -42,13 +42,27 @@ TEST_CASE("SGR: basic attributes and colors", "[screen][sgr]") {
 
 TEST_CASE("SGR: underline styles, flags, bright colors", "[screen][sgr]") {
   Terminal t({.rows = 3, .cols = 24});
-  t.feed("\x1b[4m" "A");
-  t.feed("\x1b[4:2m" "B");
-  t.feed("\x1b[4:3m" "C");
-  t.feed("\x1b[4:4m" "D");
-  t.feed("\x1b[4:5m" "E");
-  t.feed("\x1b[4:0m" "F");
-  t.feed("\x1b[21m" "G");
+  t.feed(
+      "\x1b[4m"
+      "A");
+  t.feed(
+      "\x1b[4:2m"
+      "B");
+  t.feed(
+      "\x1b[4:3m"
+      "C");
+  t.feed(
+      "\x1b[4:4m"
+      "D");
+  t.feed(
+      "\x1b[4:5m"
+      "E");
+  t.feed(
+      "\x1b[4:0m"
+      "F");
+  t.feed(
+      "\x1b[21m"
+      "G");
   REQUIRE(t.grid().cell(0, 0).attrs.underline == UnderlineStyle::Single);
   REQUIRE(t.grid().cell(0, 1).attrs.underline == UnderlineStyle::Double);
   REQUIRE(t.grid().cell(0, 2).attrs.underline == UnderlineStyle::Curly);
@@ -57,13 +71,19 @@ TEST_CASE("SGR: underline styles, flags, bright colors", "[screen][sgr]") {
   REQUIRE(t.grid().cell(0, 5).attrs.underline == UnderlineStyle::None);
   REQUIRE(t.grid().cell(0, 6).attrs.underline == UnderlineStyle::Double);
 
-  t.feed("\x1b[0;1;2m" "H");
+  t.feed(
+      "\x1b[0;1;2m"
+      "H");
   REQUIRE(t.grid().cell(0, 7).attrs.bold());
   REQUIRE(t.grid().cell(0, 7).attrs.dim());
-  t.feed("\x1b[22;2m" "I");
+  t.feed(
+      "\x1b[22;2m"
+      "I");
   REQUIRE(!t.grid().cell(0, 8).attrs.bold());
   REQUIRE(t.grid().cell(0, 8).attrs.dim());
-  t.feed("\x1b[0;3;23;4;24;5;25;7;27;8;28;9;29;53;55m" "J");
+  t.feed(
+      "\x1b[0;3;23;4;24;5;25;7;27;8;28;9;29;53;55m"
+      "J");
   {
     const Attributes& a = t.grid().cell(0, 9).attrs;
     REQUIRE(!a.italic());
@@ -74,18 +94,26 @@ TEST_CASE("SGR: underline styles, flags, bright colors", "[screen][sgr]") {
     REQUIRE(!a.strikethrough());
     REQUIRE(!a.overline());
   }
-  t.feed("\x1b[0;5;6m" "K");
+  t.feed(
+      "\x1b[0;5;6m"
+      "K");
   REQUIRE(t.grid().cell(0, 10).attrs.blink());
   REQUIRE(t.grid().cell(0, 10).attrs.rapid_blink());
-  t.feed("\x1b[0;7;8;9;53m" "L");
+  t.feed(
+      "\x1b[0;7;8;9;53m"
+      "L");
   REQUIRE(t.grid().cell(0, 11).attrs.reverse());
   REQUIRE(t.grid().cell(0, 11).attrs.hidden());
   REQUIRE(t.grid().cell(0, 11).attrs.strikethrough());
   REQUIRE(t.grid().cell(0, 11).attrs.overline());
-  t.feed("\x1b[0;91;104m" "M");
+  t.feed(
+      "\x1b[0;91;104m"
+      "M");
   REQUIRE(t.grid().cell(0, 12).attrs.fg == Color::indexed(9));
   REQUIRE(t.grid().cell(0, 12).attrs.bg == Color::indexed(12));
-  t.feed("\x1b[0;58;5;9;4m" "N\x1b[59mO");
+  t.feed(
+      "\x1b[0;58;5;9;4m"
+      "N\x1b[59mO");
   REQUIRE(t.grid().cell(0, 13).attrs.underline_color == Color::indexed(9));
   REQUIRE(t.grid().cell(0, 14).attrs.underline_color.is_default());
 }
@@ -144,7 +172,9 @@ TEST_CASE("Insert mode and pending-wrap interaction", "[screen][wrap]") {
   t.feed("\x1b[D");
   REQUIRE(t.cursor().col == 3);
   REQUIRE(!t.cursor().pending_wrap);
-  t.feed("\x1b[H" "abcde\x08");
+  t.feed(
+      "\x1b[H"
+      "abcde\x08");
   REQUIRE(!t.cursor().pending_wrap);
   REQUIRE(t.cursor().col == 4);
 }
@@ -161,7 +191,9 @@ TEST_CASE("Autowrap and hard/soft line breaks", "[screen][wrap]") {
 
   // Autowrap disabled: extra chars overwrite the last column.
   Terminal t2({.rows = 2, .cols = 5});
-  t2.feed("\x1b[?7l" "abcdefg");
+  t2.feed(
+      "\x1b[?7l"
+      "abcdefg");
   REQUIRE(line(t2, 0) == "abcdg");
   REQUIRE(t2.cursor().row == 0);
   REQUIRE(t2.cursor().col == 4);
@@ -173,7 +205,9 @@ TEST_CASE("Autowrap and hard/soft line breaks", "[screen][wrap]") {
   t3.feed("ab\r\ncd");
   REQUIRE(t3.cursor().row == 1);
   REQUIRE(t3.cursor().col == 2);
-  t3.feed("\x1b[20h" "\n");
+  t3.feed(
+      "\x1b[20h"
+      "\n");
   REQUIRE(t3.cursor().row == 2);
   REQUIRE(t3.cursor().col == 0);
   REQUIRE(t3.modes().newline_mode);
@@ -182,7 +216,9 @@ TEST_CASE("Autowrap and hard/soft line breaks", "[screen][wrap]") {
 
 TEST_CASE("Erase in display and line, including BCE", "[screen][erase]") {
   auto fill = [](Terminal& t) {
-    t.feed("\x1b[H" "abcdefghij\x1b[2;1Hklmnopqrst\x1b[3;1Huvwxyz0123\x1b[4;1H456789ABCD");
+    t.feed(
+        "\x1b[H"
+        "abcdefghij\x1b[2;1Hklmnopqrst\x1b[3;1Huvwxyz0123\x1b[4;1H456789ABCD");
   };
   Terminal t({.rows = 4, .cols = 10});
   fill(t);
@@ -232,7 +268,9 @@ TEST_CASE("Insert/delete chars and erase chars", "[screen][edit]") {
   t.feed("\x1b[1;5H\x1b[3X");
   REQUIRE(line(t, 0) == "abcd   hij");
   // Insert mode (IRM 4): printing shifts right.
-  t.feed("\x1b[1;1H\x1b[4h" "XY");
+  t.feed(
+      "\x1b[1;1H\x1b[4h"
+      "XY");
   REQUIRE(line(t, 0) == "XYabcd   hij");
   REQUIRE(t.modes().insert_mode);
   t.feed("\x1b[4l");
@@ -246,7 +284,9 @@ TEST_CASE("Insert/delete chars and erase chars", "[screen][edit]") {
 TEST_CASE("Scroll regions, margins, LF/RI/SU/SD, IL/DL", "[screen][scroll]") {
   Terminal t({.rows = 5, .cols = 10});
   auto fill = [&]() {
-    t.feed("\x1b[r\x1b[H" "line0\r\nline1\r\nline2\r\nline3\r\nline4");
+    t.feed(
+        "\x1b[r\x1b[H"
+        "line0\r\nline1\r\nline2\r\nline3\r\nline4");
   };
   fill();
   t.feed("\x1b[2;4r");
@@ -379,7 +419,9 @@ TEST_CASE("Alternate screen modes 47, 1047, 1049", "[screen][altscreen]") {
   // 47: alt content and cursor persist between switches.
   Terminal t2({.rows = 3, .cols = 10});
   t2.feed("main");
-  t2.feed("\x1b[?47h" "side");
+  t2.feed(
+      "\x1b[?47h"
+      "side");
   REQUIRE(line(t2, 0) == "side");
   t2.feed("\x1b[?47l");
   REQUIRE(line(t2, 0) == "main");
@@ -391,7 +433,9 @@ TEST_CASE("Alternate screen modes 47, 1047, 1049", "[screen][altscreen]") {
 
   // 1047: clears alt on leave (and does not save/restore cursor).
   Terminal t3({.rows = 3, .cols = 10});
-  t3.feed("main\x1b[?1047h" "alt");
+  t3.feed(
+      "main\x1b[?1047h"
+      "alt");
   REQUIRE(line(t3, 0) == "alt");
   t3.feed("\x1b[?1047l");
   REQUIRE(line(t3, 0) == "main");
@@ -408,16 +452,26 @@ TEST_CASE("Alternate screen modes 47, 1047, 1049", "[screen][altscreen]") {
 
 TEST_CASE("DECSC/DECRC and save/restore via CSI s / CSI u", "[screen][cursor]") {
   Terminal t({.rows = 3, .cols = 10});
-  t.feed("\x1b[1;31m\x1b[2;3H\x1b" "7");
-  t.feed("\x1b[0m\x1b[H" "zz");
-  t.feed("\x1b" "8" "A");
+  t.feed(
+      "\x1b[1;31m\x1b[2;3H\x1b"
+      "7");
+  t.feed(
+      "\x1b[0m\x1b[H"
+      "zz");
+  t.feed(
+      "\x1b"
+      "8"
+      "A");
   // Restored position (1,2) and red fg; cursor advances to col 3.
   REQUIRE(t.grid().cell(1, 2).codepoint == 'A');
   REQUIRE(t.grid().cell(1, 2).attrs.fg == Color::indexed(1));
   REQUIRE(t.cursor().row == 1);
   REQUIRE(t.cursor().col == 3);
 
-  t.feed("\x1b[0m\x1b[3;4H\x1b[s\x1b[H" "q\x1b[u" "B");
+  t.feed(
+      "\x1b[0m\x1b[3;4H\x1b[s\x1b[H"
+      "q\x1b[u"
+      "B");
   REQUIRE(t.grid().cell(2, 3).codepoint == 'B');
 }
 
@@ -471,11 +525,16 @@ TEST_CASE("Wide characters and combining marks", "[screen][wide]") {
 
 TEST_CASE("DEC special graphics charset, DECALN, REP, RIS", "[screen][esc]") {
   Terminal t({.rows = 2, .cols = 10});
-  t.feed("\x1b(0lqk\x1b(B" "l");
+  t.feed(
+      "\x1b(0lqk\x1b(B"
+      "l");
   REQUIRE(line(t, 0) == "┌─┐l");
 
   // SO/SI switch G1.
-  t.feed("\x1b)0\x0e" "x\x0f" "x");
+  t.feed(
+      "\x1b)0\x0e"
+      "x\x0f"
+      "x");
   REQUIRE(t.grid().cell(0, 4).codepoint == U'│');
   REQUIRE(t.grid().cell(0, 5).codepoint == 'x');
 
@@ -497,7 +556,9 @@ TEST_CASE("DEC special graphics charset, DECALN, REP, RIS", "[screen][esc]") {
   RecordingObserver obs;
   Terminal t4({.rows = 2, .cols = 6});
   t4.set_observer(&obs);
-  t4.feed("\x1b[1;31;4m\x1b[?25l\x1b[2Jhello\r\nworld\r\n!!\x1b" "c");
+  t4.feed(
+      "\x1b[1;31;4m\x1b[?25l\x1b[2Jhello\r\nworld\r\n!!\x1b"
+      "c");
   REQUIRE(t4.grid().text().find("hello") == std::string::npos);
   REQUIRE(t4.attributes() == Attributes{});
   REQUIRE(t4.modes().cursor_visible);
@@ -512,7 +573,9 @@ TEST_CASE("Dirty tracking", "[screen][dirty]") {
   REQUIRE(!t.has_dirty());
   REQUIRE(!t.cursor_dirty());
 
-  t.feed("\x1b[2;3H" "hi");
+  t.feed(
+      "\x1b[2;3H"
+      "hi");
   const auto dirty = t.take_dirty_rows();
   REQUIRE(dirty == std::vector<int>{1});
   REQUIRE(t.cursor_dirty());

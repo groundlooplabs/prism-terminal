@@ -250,23 +250,27 @@ TEST_CASE("Theme: TOML round-trip and parsing errors", "[theme][toml]") {
   arr_toml = "name = \"arr\"\nlight = true\npalette = [";
   for (int i = 0; i < 16; ++i) {
     if (i != 0) arr_toml += ", ";
-    arr_toml += "\"#" + color_hex(vtcore::Rgb{static_cast<std::uint8_t>(i * 16),
-                                             static_cast<std::uint8_t>(i * 8),
-                                             static_cast<std::uint8_t>(0xff - i * 8)}).substr(1) + "\"";
+    arr_toml +=
+        "\"#" +
+        color_hex(vtcore::Rgb{static_cast<std::uint8_t>(i * 16), static_cast<std::uint8_t>(i * 8),
+                              static_cast<std::uint8_t>(0xff - i * 8)})
+            .substr(1) +
+        "\"";
   }
   arr_toml += "]\n";
   const auto arr = Theme::from_toml(arr_toml);
   REQUIRE(arr.has_value());
   REQUIRE(arr->light);
   for (std::size_t i = 0; i < 16; ++i) {
-    REQUIRE(color_hex(arr->palette[i]) ==
-            color_hex(vtcore::Rgb{static_cast<std::uint8_t>(i * 16),
-                                  static_cast<std::uint8_t>(i * 8),
-                                  static_cast<std::uint8_t>(0xff - i * 8)}));
+    REQUIRE(
+        color_hex(arr->palette[i]) ==
+        color_hex(vtcore::Rgb{static_cast<std::uint8_t>(i * 16), static_cast<std::uint8_t>(i * 8),
+                              static_cast<std::uint8_t>(0xff - i * 8)}));
   }
 
   // Unknown keys are ignored.
-  const auto unknown = Theme::from_toml("name = \"u\"\nfuture_key = 42\n[future_table]\nx = true\n");
+  const auto unknown =
+      Theme::from_toml("name = \"u\"\nfuture_key = 42\n[future_table]\nx = true\n");
   REQUIRE(unknown.has_value());
 
   auto fails = [](const std::string& bad) {
@@ -310,7 +314,8 @@ TEST_CASE("Theme: environment exports and overrides", "[theme][export]") {
     REQUIRE(map.count(k) == 0);
     map[k] = v;
   }
-  for (const char* key : {"LS_COLORS", "EZA_COLORS", "BAT_THEME", "FZF_DEFAULT_OPTS", "GCC_COLORS"}) {
+  for (const char* key :
+       {"LS_COLORS", "EZA_COLORS", "BAT_THEME", "FZF_DEFAULT_OPTS", "GCC_COLORS"}) {
     REQUIRE(map.count(key) == 1);
     REQUIRE_FALSE(map[key].empty());
   }
@@ -424,10 +429,11 @@ TEST_CASE("Theme: generated bash/zsh snippets preserve user env and live-reload"
 
   auto run = [&](const std::string& shell, const std::string& script, const std::string& out) {
     const std::string cmd = shell + " -f -c " +
-                            shell_escape("unset LS_COLORS EZA_COLORS FZF_DEFAULT_OPTS GCC_COLORS "
-                                         "BAT_THEME PRISM_THEME_SERIAL PRISM_THEME_NAME "
-                                         "PRISM_THEME_OWN_LS_COLORS PRISM_THEME_LAST_LS_COLORS; " +
-                                         script) +
+                            shell_escape(
+                                "unset LS_COLORS EZA_COLORS FZF_DEFAULT_OPTS GCC_COLORS "
+                                "BAT_THEME PRISM_THEME_SERIAL PRISM_THEME_NAME "
+                                "PRISM_THEME_OWN_LS_COLORS PRISM_THEME_LAST_LS_COLORS; " +
+                                script) +
                             " > " + shell_escape(out) + " 2>&1";
     const int rc = std::system(cmd.c_str());
     REQUIRE(rc == 0);
@@ -437,10 +443,13 @@ TEST_CASE("Theme: generated bash/zsh snippets preserve user env and live-reload"
   for (const std::string& shell : {std::string("bash"), std::string("zsh")}) {
     // 1) Unset: theme applies and updates when the theme changes.
     std::string out = run(shell,
-                          "source " + shell_escape((dir / "a.sh").string()) + "; "
-                          "printf '%s\\n%s\\n' \"$PRISM_THEME_SERIAL\" \"$LS_COLORS\"; "
-                          "source " + shell_escape((dir / "b.sh").string()) + "; "
-                          "printf '%s\\n%s\\n' \"$PRISM_THEME_SERIAL\" \"$LS_COLORS\"",
+                          "source " + shell_escape((dir / "a.sh").string()) +
+                              "; "
+                              "printf '%s\\n%s\\n' \"$PRISM_THEME_SERIAL\" \"$LS_COLORS\"; "
+                              "source " +
+                              shell_escape((dir / "b.sh").string()) +
+                              "; "
+                              "printf '%s\\n%s\\n' \"$PRISM_THEME_SERIAL\" \"$LS_COLORS\"",
                           (dir / "out1").string());
     std::vector<std::string> lines;
     {
@@ -465,28 +474,39 @@ TEST_CASE("Theme: generated bash/zsh snippets preserve user env and live-reload"
     // 2) User pinned LS_COLORS before sourcing: theme never overrides it.
     out = run(shell,
               "LS_COLORS='user-pinned'; export LS_COLORS; "
-              "source " + shell_escape((dir / "a.sh").string()) + "; "
-              "source " + shell_escape((dir / "b.sh").string()) + "; "
-              "printf '%s|%s' \"$LS_COLORS\" \"$PRISM_THEME_SERIAL\"",
+              "source " +
+                  shell_escape((dir / "a.sh").string()) +
+                  "; "
+                  "source " +
+                  shell_escape((dir / "b.sh").string()) +
+                  "; "
+                  "printf '%s|%s' \"$LS_COLORS\" \"$PRISM_THEME_SERIAL\"",
               (dir / "out2").string());
     REQUIRE(out == "user-pinned|2");
 
     // 3) User changes LS_COLORS after a theme application: preserved on the
     //    next theme update.
     out = run(shell,
-              "source " + shell_escape((dir / "a.sh").string()) + "; "
-              "LS_COLORS='user-changed'; export LS_COLORS; "
-              "source " + shell_escape((dir / "b.sh").string()) + "; "
-              "printf '%s|%s' \"$LS_COLORS\" \"$PRISM_THEME_SERIAL\"",
+              "source " + shell_escape((dir / "a.sh").string()) +
+                  "; "
+                  "LS_COLORS='user-changed'; export LS_COLORS; "
+                  "source " +
+                  shell_escape((dir / "b.sh").string()) +
+                  "; "
+                  "printf '%s|%s' \"$LS_COLORS\" \"$PRISM_THEME_SERIAL\"",
               (dir / "out3").string());
     REQUIRE(out == "user-changed|2");
 
     // 4) respect_user_env=false: unconditional override.
     out = run(shell,
               "LS_COLORS='user-pinned'; export LS_COLORS; "
-              "source " + shell_escape((dir / "raw_a.sh").string()) + "; "
-              "source " + shell_escape((dir / "raw_b.sh").string()) + "; "
-              "printf '%s|%s' \"$LS_COLORS\" \"$PRISM_THEME_SERIAL\"",
+              "source " +
+                  shell_escape((dir / "raw_a.sh").string()) +
+                  "; "
+                  "source " +
+                  shell_escape((dir / "raw_b.sh").string()) +
+                  "; "
+                  "printf '%s|%s' \"$LS_COLORS\" \"$PRISM_THEME_SERIAL\"",
               (dir / "out4").string());
     REQUIRE(out == ls_b + "|2");
   }
@@ -680,9 +700,10 @@ base0F: "c53b53"
                           "073642", "002b36", "dc322f", "cb4b16", "b58900", "859900",
                           "2aa198", "268bd2", "6c71c4", "d33682"};
   for (int i = 0; i < 16; ++i) {
-    light_yaml += "base0" + std::string(1, i < 10 ? static_cast<char>('0' + i)
-                                                  : static_cast<char>('A' + i - 10)) +
-                  ": \"" + vals[i] + "\"\n";
+    light_yaml +=
+        "base0" +
+        std::string(1, i < 10 ? static_cast<char>('0' + i) : static_cast<char>('A' + i - 10)) +
+        ": \"" + vals[i] + "\"\n";
   }
   const auto lt = import::base16_yaml(light_yaml, &err);
   REQUIRE(lt.has_value());
@@ -771,13 +792,13 @@ red = "#c02020"
   // Errors: missing required keys, invalid color, invalid mode, bad TOML.
   REQUIRE_FALSE(prism::theme::import::omarchy("background = \"#000000\"\n", &err).has_value());
   REQUIRE(err.find("foreground") != std::string::npos);
-  REQUIRE_FALSE(prism::theme::import::omarchy(
-                   "background = \"#000000\"\nforeground = \"nope\"\n", &err)
-                   .has_value());
+  REQUIRE_FALSE(
+      prism::theme::import::omarchy("background = \"#000000\"\nforeground = \"nope\"\n", &err)
+          .has_value());
   REQUIRE(err.find("invalid color") != std::string::npos);
   REQUIRE_FALSE(prism::theme::import::omarchy(
-                   "mode = 3\nbackground = \"#000000\"\nforeground = \"#ffffff\"\n", &err)
-                   .has_value());
+                    "mode = 3\nbackground = \"#000000\"\nforeground = \"#ffffff\"\n", &err)
+                    .has_value());
   REQUIRE(err.find("mode") != std::string::npos);
   REQUIRE_FALSE(prism::theme::import::omarchy("this = [broken", &err).has_value());
   REQUIRE(err.find("parse error") != std::string::npos);

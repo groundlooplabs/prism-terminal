@@ -109,7 +109,9 @@ TEST_CASE("Standard modes: IRM 4, LNM 20, keypad ESC = / >", "[modes]") {
 TEST_CASE("Mode 1048 saves and restores the cursor", "[modes][cursor]") {
   Terminal t({.rows = 4, .cols = 10});
   t.feed("\x1b[3;5H\x1b[31m\x1b[?1048h\x1b[0m\x1b[H");
-  t.feed("\x1b[?1048l" "Z");
+  t.feed(
+      "\x1b[?1048l"
+      "Z");
   REQUIRE(t.grid().cell(2, 4).codepoint == 'Z');
   REQUIRE(t.grid().cell(2, 4).attrs.fg == Color::indexed(1));
   REQUIRE(t.cursor().row == 2);
@@ -213,7 +215,9 @@ TEST_CASE("Programmatic cursor style and scrollback limit setters", "[modes][cur
 
 TEST_CASE("DECSTR soft reset", "[modes]") {
   Terminal t({.rows = 4, .cols = 10});
-  t.feed("\x1b[1;31;4m\x1b[2;3r\x1b[?25l\x1b[?1h\x1b[4h\x1b[2 q\x1b" "=");
+  t.feed(
+      "\x1b[1;31;4m\x1b[2;3r\x1b[?25l\x1b[?1h\x1b[4h\x1b[2 q\x1b"
+      "=");
   t.feed("\x1b[!p");
   REQUIRE(t.attributes() == Attributes{});
   REQUIRE(t.modes().cursor_visible);
@@ -240,7 +244,9 @@ TEST_CASE("Keyboard encoder: characters, ctrl/alt, modifyOtherKeys", "[keyboard]
   ch.shift = false;
   ch.alt = true;
   ch.codepoint = 'a';
-  REQUIRE(encode_key(ch, m) == "\x1b" "a");
+  REQUIRE(encode_key(ch, m) ==
+          "\x1b"
+          "a");
   ch.alt = false;
   ch.ctrl = true;
   REQUIRE(encode_key(ch, m) == "\x01");
@@ -253,7 +259,9 @@ TEST_CASE("Keyboard encoder: characters, ctrl/alt, modifyOtherKeys", "[keyboard]
   ch.codepoint = '1';
   REQUIRE(encode_key(ch, m) == "1");  // no legacy mapping
   ch.alt = true;
-  REQUIRE(encode_key(ch, m) == "\x1b" "1");
+  REQUIRE(encode_key(ch, m) ==
+          "\x1b"
+          "1");
 
   // modifyOtherKeys level 1 reports alt+char as CSI 27;3;code~
   m.modify_other_keys = 1;

@@ -91,8 +91,7 @@ TEST_CASE("Omarchy: theme file discovery order", "[omarchy]") {
   REQUIRE(OmarchyIntegration::locateThemeFile() == state_file);
 }
 
-TEST_CASE("Omarchy: watches colors.toml and font live, applies and disables",
-          "[omarchy]") {
+TEST_CASE("Omarchy: watches colors.toml and font live, applies and disables", "[omarchy]") {
   QTemporaryDir tmp;
   REQUIRE(tmp.isValid());
   EnvGuard home("HOME", (tmp.path() + "/home").toUtf8());

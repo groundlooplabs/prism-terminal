@@ -62,8 +62,8 @@ QString truthyEnvValue(const char* name, bool* found) {
 }
 
 bool isFalseLike(const QString& v) {
-  return v == QLatin1String("0") || v == QLatin1String("false") ||
-         v == QLatin1String("off") || v == QLatin1String("no");
+  return v == QLatin1String("0") || v == QLatin1String("false") || v == QLatin1String("off") ||
+         v == QLatin1String("no");
 }
 
 bool iniKeyIsFalse(const QString& path, const QString& key) {
@@ -108,9 +108,7 @@ QString configHome() {
 
 }  // namespace
 
-Motion::Motion(QObject* parent) : QObject(parent) {
-  system_reduce_ = detectSystemReduceMotion();
-}
+Motion::Motion(QObject* parent) : QObject(parent) { system_reduce_ = detectSystemReduceMotion(); }
 
 Motion& Motion::instance() {
   static Motion motion;
@@ -224,8 +222,7 @@ QVariantMap Motion::spring(const QString& token) const {
   return out;
 }
 
-double Motion::springValue(const QString& token, double elapsed_ms, double from,
-                           double to) const {
+double Motion::springValue(const QString& token, double elapsed_ms, double from, double to) const {
   const QVariantMap params = spring(token);
   const double k = params.value(QStringLiteral("stiffness")).toDouble();
   const double c = params.value(QStringLiteral("damping")).toDouble();
@@ -253,8 +250,7 @@ double Motion::springValue(const QString& token, double elapsed_ms, double from,
     if (omega_d < 1e-9) {
       x = 1.0 - decay * (1.0 + omega0 * t);
     } else {
-      x = 1.0 - decay * (std::cos(omega_d * t) +
-                         (zeta * omega0 / omega_d) * std::sin(omega_d * t));
+      x = 1.0 - decay * (std::cos(omega_d * t) + (zeta * omega0 / omega_d) * std::sin(omega_d * t));
     }
   } else {
     const double omega0 = std::sqrt(k / m);
@@ -264,8 +260,7 @@ double Motion::springValue(const QString& token, double elapsed_ms, double from,
   return from + (to - from) * x;
 }
 
-double Motion::springProgress(const QString& token, qint64 start_ms, double from,
-                              double to) const {
+double Motion::springProgress(const QString& token, qint64 start_ms, double from, double to) const {
   const double elapsed = static_cast<double>(now() - start_ms);
   return springValue(token, elapsed, from, to);
 }
@@ -273,8 +268,8 @@ double Motion::springProgress(const QString& token, qint64 start_ms, double from
 qint64 Motion::now() const {
   if (clock_) return clock_();
   static const auto origin = std::chrono::steady_clock::now();
-  return std::chrono::duration_cast<std::chrono::milliseconds>(
-             std::chrono::steady_clock::now() - origin)
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                               origin)
       .count();
 }
 
@@ -298,8 +293,7 @@ void Motion::resetClockForTest() { clock_ = nullptr; }
 QColor animatedColor(const QColor& from, const QColor& to, double t) {
   const double k = std::clamp(t, 0.0, 1.0);
   auto mix = [k](int a, int b) {
-    return static_cast<int>(std::lround(static_cast<double>(a) +
-                                        (static_cast<double>(b) - a) * k));
+    return static_cast<int>(std::lround(static_cast<double>(a) + (static_cast<double>(b) - a) * k));
   };
   return QColor(mix(from.red(), to.red()), mix(from.green(), to.green()),
                 mix(from.blue(), to.blue()), mix(from.alpha(), to.alpha()));
@@ -314,13 +308,12 @@ void registerMotionQmlType() {
   static bool registered = false;
   if (registered) return;
   registered = true;
-  qmlRegisterSingletonType<Motion>("Prism", 1, 0, "Motion",
-                                   [](QQmlEngine*, QJSEngine*) -> QObject* {
-                                     Motion* motion = &Motion::instance();
-                                     QQmlEngine::setObjectOwnership(motion,
-                                                                    QQmlEngine::CppOwnership);
-                                     return motion;
-                                   });
+  qmlRegisterSingletonType<Motion>(
+      "Prism", 1, 0, "Motion", [](QQmlEngine*, QJSEngine*) -> QObject* {
+        Motion* motion = &Motion::instance();
+        QQmlEngine::setObjectOwnership(motion, QQmlEngine::CppOwnership);
+        return motion;
+      });
 }
 
 }  // namespace prism::app

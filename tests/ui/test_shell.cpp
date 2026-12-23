@@ -14,8 +14,8 @@
 #include <QImage>
 #include <QKeyEvent>
 #include <QMetaObject>
-#include <QPointer>
 #include <QMouseEvent>
+#include <QPointer>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickView>
@@ -36,6 +36,7 @@
 #include "prism/pty/process.hpp"
 #include "prism/render/terminal_view.hpp"
 #include "prism/session/workspace.hpp"
+#include "grab_image.hpp"
 
 using namespace prism::app;
 using namespace prism::session;
@@ -130,8 +131,9 @@ struct ShellFixture {
     root = view->rootObject();
     REQUIRE(root != nullptr);
     // Wait for the first snapshots and QML polish.
-    REQUIRE(wait_until([&] { return workspace.activeSession() &&
-                                    workspace.activeSession()->snapshot() != nullptr; }));
+    REQUIRE(wait_until([&] {
+      return workspace.activeSession() && workspace.activeSession()->snapshot() != nullptr;
+    }));
     QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
   }
 
@@ -145,9 +147,7 @@ struct ShellFixture {
     return nullptr;
   }
 
-  QQuickItem* item(const QString& objectName) const {
-    return findVisual(root, objectName);
-  }
+  QQuickItem* item(const QString& objectName) const { return findVisual(root, objectName); }
 
   QRectF sceneRect(QQuickItem* it) const {
     const QPointF topLeft = it->mapToScene(QPointF(0, 0));
@@ -169,7 +169,7 @@ struct ShellFixture {
 
   QImage grab() {
     QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-    return view->grabWindow();
+    return prism::test::grab_window(*view);
   }
 };
 
@@ -177,7 +177,8 @@ struct ShellFixture {
 
 TEST_CASE("Shell: loads, shows panes, tab title and new/close tab via UI", "[shell][ui]") {
   ShellFixture f("printf 'shell ready\\n'; printf '\\033]0;Shell Title\\007'; read x");
-  REQUIRE(wait_until([&] { return f.workspace.tabs()[0].toMap()["title"].toString() == "Shell Title"; }));
+  REQUIRE(wait_until(
+      [&] { return f.workspace.tabs()[0].toMap()["title"].toString() == "Shell Title"; }));
   REQUIRE(wait_until([&] {
     return snapshot_text(f.workspace.activeSession()).find("shell ready") != std::string::npos;
   }));
@@ -231,7 +232,8 @@ TEST_CASE("Shell: loads, shows panes, tab title and new/close tab via UI", "[she
   REQUIRE(wait_until([&] { return f.item("tab_1") == nullptr; }));
 }
 
-TEST_CASE("Shell: keybindings drive split, focus, zoom, close and undo toast", "[shell][ui][keys]") {
+TEST_CASE("Shell: keybindings drive split, focus, zoom, close and undo toast",
+          "[shell][ui][keys]") {
   ShellFixture f("printf 'pane\\n'; read x");
   REQUIRE(wait_until([&] { return f.workspace.activeSession()->snapshot() != nullptr; }));
   const std::uint32_t s1 = f.workspace.activeSessionId();
@@ -365,8 +367,7 @@ TEST_CASE("Shell: keybindings loaded from config file work through the window",
   REQUIRE(wait_until([&] { return f.workspace.tabCount() == 2; }));
 
   // A custom [keybindings] entry from the file takes effect the same way.
-  const QString custom = write_config("custom.toml",
-                                      "[keybindings]\n\"Ctrl+T\" = \"tab.new\"\n");
+  const QString custom = write_config("custom.toml", "[keybindings]\n\"Ctrl+T\" = \"tab.new\"\n");
   apply_file(custom);
   f.keyClick(Qt::Key_T, Qt::ControlModifier);
   REQUIRE(wait_until([&] { return f.workspace.tabCount() == 3; }));
@@ -496,17 +497,17 @@ TEST_CASE("Shell: search bar and divider drag", "[shell][ui][search]") {
   QQuickItem* divider = f.item("divider_" + QString::number(node_id));
   REQUIRE(divider != nullptr);
   REQUIRE(wait_until([&] { return divider->width() > 0 && divider->height() > 0; }));
-  const QPointF center = divider->mapToScene(QPointF(divider->width() / 2.0, divider->height() / 2.0));
+  const QPointF center =
+      divider->mapToScene(QPointF(divider->width() / 2.0, divider->height() / 2.0));
   const QPoint start = center.toPoint();
   const QPoint end(start.x() + 120, start.y());
   QTest::mousePress(f.view, Qt::LeftButton, Qt::NoModifier, start);
-  QMouseEvent move(QEvent::MouseMove, QPointF(end), QPointF(f.view->mapToGlobal(end)),
-                   Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+  QMouseEvent move(QEvent::MouseMove, QPointF(end), QPointF(f.view->mapToGlobal(end)), Qt::NoButton,
+                   Qt::LeftButton, Qt::NoModifier);
   QCoreApplication::sendEvent(f.view, &move);
   QTest::mouseRelease(f.view, Qt::LeftButton, Qt::NoModifier, end);
-  REQUIRE(wait_until([&] {
-    return f.workspace.dividers()[0].toMap().value("ratio").toDouble() > 0.55;
-  }));
+  REQUIRE(wait_until(
+      [&] { return f.workspace.dividers()[0].toMap().value("ratio").toDouble() > 0.55; }));
 }
 
 TEST_CASE("Shell: multi-line paste confirmation overlay and clipboard", "[shell][ui][clipboard]") {
@@ -569,8 +570,7 @@ TEST_CASE("Shell: TerminalView multi-line paste forwards to the shell dialog",
   }));
 }
 
-TEST_CASE("AppController: palette, search and settings are mutually exclusive",
-          "[shell][ui]") {
+TEST_CASE("AppController: palette, search and settings are mutually exclusive", "[shell][ui]") {
   ShellFixture f("read x");
   f.controller->openPalette();
   REQUIRE(f.controller->paletteOpen());
@@ -605,9 +605,8 @@ TEST_CASE("Shell: clicking a pane focuses its terminal for typing", "[shell][ui]
   f.clickItem(term);
   REQUIRE(wait_until([&] { return term->hasActiveFocus(); }));
   QTest::keyClick(f.view, Qt::Key_X);
-  REQUIRE(wait_until([&] {
-    return snapshot_text(f.workspace.activeSession()).find("x") != std::string::npos;
-  }));
+  REQUIRE(wait_until(
+      [&] { return snapshot_text(f.workspace.activeSession()).find("x") != std::string::npos; }));
 }
 
 TEST_CASE("Shell: window opacity applies in QML when the platform has no native support",
@@ -661,7 +660,8 @@ TEST_CASE("Shell: multi-window and detach tab to new window (T3.5)", "[shell][ui
   const auto all_views = f.controller->windows();
   bool found_fresh = false;
   for (QQuickView* v : all_views) {
-    auto* ws = qobject_cast<Workspace*>(v->rootContext()->contextProperty("workspace").value<QObject*>());
+    auto* ws =
+        qobject_cast<Workspace*>(v->rootContext()->contextProperty("workspace").value<QObject*>());
     if (ws != nullptr && ws != &f.workspace && ws != workspace2 && ws->tabCount() == 1) {
       found_fresh = true;
     }
@@ -676,11 +676,11 @@ TEST_CASE("Shell: multi-window and detach tab to new window (T3.5)", "[shell][ui
   REQUIRE(wait_until([&] { return workspace2_guard.isNull(); }));
 }
 
-TEST_CASE("Shell: animations animate panes, tabs, overlays and bell flash",
-          "[shell][ui][motion]") {
+TEST_CASE("Shell: animations animate panes, tabs, overlays and bell flash", "[shell][ui][motion]") {
   ShellFixture f("printf 'anim\n'; read x", true, true);
-  REQUIRE(wait_until([&] { return f.workspace.activeSession() &&
-                                  f.workspace.activeSession()->snapshot() != nullptr; }));
+  REQUIRE(wait_until([&] {
+    return f.workspace.activeSession() && f.workspace.activeSession()->snapshot() != nullptr;
+  }));
   Motion& motion = Motion::instance();
   REQUIRE_FALSE(motion.reduceMotion());
   motion.setSpeed(0.25);  // slow tokens so mid-animation state is observable
@@ -699,8 +699,7 @@ TEST_CASE("Shell: animations animate panes, tabs, overlays and bell flash",
   QQuickItem* pane2 = f.item("pane_" + QString::number(s2));
   REQUIRE(wait_until([&] { return pane2->opacity() < 0.99 || pane2->scale() < 0.99; }, 1500));
   REQUIRE(wait_until([&] { return pane1->width() < 800.0 && pane1->width() > 100.0; }, 1500));
-  REQUIRE(wait_until([&] { return pane2->opacity() >= 0.99 && pane2->scale() >= 0.99; },
-                     5000));
+  REQUIRE(wait_until([&] { return pane2->opacity() >= 0.99 && pane2->scale() >= 0.99; }, 5000));
   REQUIRE(wait_until([&] { return pane1->width() < 500.0; }, 5000));
 
   // Geometry animation when closing the focused pane: the remaining pane
@@ -745,9 +744,9 @@ TEST_CASE("Shell: animations animate panes, tabs, overlays and bell flash",
   // Tab close remove transition fades the delegate out before it disappears.
   f.workspace.closeTab(1);
   REQUIRE(wait_until([&] { return f.workspace.tabCount() == 1; }));
-  QQuickItem* closing_tab = f.item("tab_1");
-  if (closing_tab != nullptr) {
-    REQUIRE(wait_until([&] { return closing_tab->opacity() < 0.99; }, 1500));
+  const QPointer<QQuickItem> closing_tab = f.item("tab_1");  // deleted when it has faded
+  if (closing_tab) {
+    REQUIRE(wait_until([&] { return !closing_tab || closing_tab->opacity() < 0.99; }, 1500));
   }
   REQUIRE(wait_until([&] { return f.item("tab_1") == nullptr; }, 5000));
 
@@ -756,7 +755,8 @@ TEST_CASE("Shell: animations animate panes, tabs, overlays and bell flash",
   Session* active = f.workspace.activeSession();
   REQUIRE(active != nullptr);
   REQUIRE(QMetaObject::invokeMethod(active, "bell"));
-  REQUIRE(wait_until([&] { return f.item("bellFlash_" + QString::number(active_sid)) != nullptr; }));
+  REQUIRE(
+      wait_until([&] { return f.item("bellFlash_" + QString::number(active_sid)) != nullptr; }));
   QQuickItem* flash = f.item("bellFlash_" + QString::number(active_sid));
   REQUIRE(wait_until([&] { return flash->opacity() > 0.001; }, 1500));
   REQUIRE(wait_until([&] { return flash->opacity() <= 0.001; }, 5000));
@@ -795,8 +795,7 @@ TEST_CASE("Shell: reduce motion skips split animation", "[shell][ui][motion]") {
   REQUIRE(wait_until([&] { return pane2->opacity() >= 0.999 && pane2->scale() >= 0.999; }, 250));
 }
 
-TEST_CASE("Shell: chrome exposes screen-reader roles and labels",
-          "[shell][ui][accessibility]") {
+TEST_CASE("Shell: chrome exposes screen-reader roles and labels", "[shell][ui][accessibility]") {
   ShellFixture f("read x");
   QAccessible::setActive(true);
   REQUIRE(wait_until([&] { return f.item("tab_0") != nullptr; }));

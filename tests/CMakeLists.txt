@@ -181,7 +181,7 @@ prism_add_qt_test(test_settings_ui
 target_compile_definitions(test_settings_ui PRIVATE
   PRISM_UI_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ui/golden")
 set_tests_properties(test_settings_ui PROPERTIES
-  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QSG_RENDER_LOOP=basic;QT_QUICK_BACKEND=opengl;QSG_RHI_BACKEND=opengl;XDG_RUNTIME_DIR=/tmp;QT_LOGGING_RULES=qt.qpa.*=false;LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
+  ENVIRONMENT "FONTCONFIG_FILE=${CMAKE_CURRENT_SOURCE_DIR}/fonts/fonts.conf;QT_QPA_PLATFORM=offscreen;QSG_RENDER_LOOP=basic;QT_QUICK_BACKEND=opengl;QSG_RHI_BACKEND=opengl;XDG_RUNTIME_DIR=/tmp;QT_LOGGING_RULES=qt.qpa.*=false;LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
 
 # Motion system tests (T6.1)
 prism_add_qt_test(test_motion

@@ -79,8 +79,8 @@ class Terminal final {
   /// stream as one buffer or as any sequence of chunks yields identical state.
   void feed(std::span<const std::byte> bytes);
   void feed(std::string_view bytes) {
-    feed(std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()),
-                                    bytes.size()));
+    feed(
+        std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size()));
   }
 
   /// Resize the terminal. Reflows soft-wrapped lines on the primary screen;

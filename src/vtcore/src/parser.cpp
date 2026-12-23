@@ -259,9 +259,7 @@ void Parser::dcs_unhook() {
 
 void Parser::step(std::uint8_t b) {
   switch (state_) {
-    case State::Ground:
-      step_ground(b);
-      return;
+    case State::Ground: step_ground(b); return;
 
     case State::OscString: {
       if (osc_esc_) {
@@ -294,8 +292,8 @@ void Parser::step(std::uint8_t b) {
       }
       if (b == 0x9C) {
         // Raw 8-bit ST, but only when it is not part of a UTF-8 sequence.
-        const bool valid_tail = string_buf_.empty() ||
-                                ((static_cast<unsigned char>(string_buf_.back()) & 0x80) == 0);
+        const bool valid_tail =
+            string_buf_.empty() || ((static_cast<unsigned char>(string_buf_.back()) & 0x80) == 0);
         if (valid_tail) {
           osc_end();
           return;

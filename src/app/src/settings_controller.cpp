@@ -25,13 +25,11 @@ namespace {
 
 QString to_config_string(const QVariant& value) {
   switch (value.typeId()) {
-    case QMetaType::Bool:
-      return value.toBool() ? QStringLiteral("true") : QStringLiteral("false");
+    case QMetaType::Bool: return value.toBool() ? QStringLiteral("true") : QStringLiteral("false");
     case QMetaType::Int:
     case QMetaType::LongLong:
     case QMetaType::UInt:
-    case QMetaType::ULongLong:
-      return QString::number(value.toLongLong());
+    case QMetaType::ULongLong: return QString::number(value.toLongLong());
     case QMetaType::Double:
     case QMetaType::Float: {
       const double d = value.toDouble();
@@ -39,8 +37,7 @@ QString to_config_string(const QVariant& value) {
       if (!s.contains('.') && !s.contains('e') && !s.contains('E')) s += QStringLiteral(".0");
       return s;
     }
-    default:
-      return value.toString();
+    default: return value.toString();
   }
 }
 
@@ -479,8 +476,7 @@ bool SettingsController::setKeybinding(const QString& command_id, const QString&
   const auto existing = next.keybindings.find(seq_text);
   if (existing != next.keybindings.end() && existing->second != cmd) {
     setError(QStringLiteral("'%1' is already bound to %2")
-                 .arg(QString::fromStdString(seq_text),
-                      QString::fromStdString(existing->second)));
+                 .arg(QString::fromStdString(seq_text), QString::fromStdString(existing->second)));
     return false;
   }
   // Reject conflicts between user bindings (prefix collisions etc.) via the
@@ -562,7 +558,8 @@ QVariantMap SettingsController::themeFields(const QString& name) const {
 
 bool SettingsController::themeFromFields(const QVariantMap& fields, theme::Theme* out) {
   const QString base_name = fields.value("name").toString();
-  theme::Theme t = theme::find_theme(base_name.toStdString()).value_or(theme::Theme::default_dark());
+  theme::Theme t =
+      theme::find_theme(base_name.toStdString()).value_or(theme::Theme::default_dark());
   t.name = base_name.trimmed().toStdString();
   if (t.name.empty()) t.name = "custom";
   auto parse = [this](const QVariant& v, vtcore::Rgb& target) -> bool {
@@ -581,7 +578,9 @@ bool SettingsController::themeFromFields(const QVariantMap& fields, theme::Theme
              t.selection_fg)) {
     return false;
   }
-  if (!parse(fields.value("selection_bg", fields.value("selection", QString::fromStdString(theme::color_hex(t.selection_bg)))),
+  if (!parse(fields.value("selection_bg",
+                          fields.value("selection",
+                                       QString::fromStdString(theme::color_hex(t.selection_bg)))),
              t.selection_bg)) {
     return false;
   }
@@ -597,7 +596,8 @@ bool SettingsController::themeFromFields(const QVariantMap& fields, theme::Theme
   // Derive UI tokens from the terminal palette.
   auto blend = [](vtcore::Rgb a, vtcore::Rgb b, double k) {
     auto mix = [k](std::uint8_t x, std::uint8_t y) {
-      return static_cast<std::uint8_t>(static_cast<double>(x) * k + static_cast<double>(y) * (1.0 - k) + 0.5);
+      return static_cast<std::uint8_t>(static_cast<double>(x) * k +
+                                       static_cast<double>(y) * (1.0 - k) + 0.5);
     };
     return vtcore::Rgb{mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b)};
   };

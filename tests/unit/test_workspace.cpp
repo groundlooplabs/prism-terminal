@@ -407,7 +407,8 @@ TEST_CASE("Workspace: tab title falls back to cwd basename (OSC 7)", "[workspace
     Workspace w;
     prism::pty::Profile p;
     p.shell = "/bin/sh";
-    p.args = {"-c", ("printf '\\033]7;file://" + QDir::homePath() + "\\007'; read x").toStdString()};
+    p.args = {"-c",
+              ("printf '\\033]7;file://" + QDir::homePath() + "\\007'; read x").toStdString()};
     w.setDefaultProfile(p);
     w.newTab();
     REQUIRE(wait_until([&] { return w.tabs()[0].toMap()["title"].toString() == "~"; }));
@@ -434,8 +435,8 @@ TEST_CASE("Workspace: save/restore state with layout, titles and cwd", "[workspa
 
   // Wait until both sessions reported their cwd via OSC 7.
   REQUIRE(wait_until([&] {
-    return w1.sessionById(1) && !w1.sessionById(1)->cwd().isEmpty() &&
-           w1.sessionById(sid2) && !w1.sessionById(sid2)->cwd().isEmpty();
+    return w1.sessionById(1) && !w1.sessionById(1)->cwd().isEmpty() && w1.sessionById(sid2) &&
+           !w1.sessionById(sid2)->cwd().isEmpty();
   }));
   REQUIRE(w1.sessionById(1)->cwd() == workdir);
 
@@ -529,7 +530,8 @@ TEST_CASE("Workspace: save/restore state with layout, titles and cwd", "[workspa
   auto empty_tree = prism::layout::Tree::from_json("{\"version\":1,\"root\":null}", &err);
   REQUIRE(empty_tree.has_value());
   QJsonArray empty_tabs;
-  empty_tabs.append(QJsonObject{{"title", "x"}, {"tree", QString::fromStdString(empty_tree->to_json())}});
+  empty_tabs.append(
+      QJsonObject{{"title", "x"}, {"tree", QString::fromStdString(empty_tree->to_json())}});
   bad_empty["tabs"] = empty_tabs;
   REQUIRE_FALSE(w2.restoreState(bad_empty));
 
@@ -551,7 +553,8 @@ TEST_CASE("Workspace: save/restore state with layout, titles and cwd", "[workspa
 TEST_CASE("Workspace: default state path respects XDG_STATE_HOME", "[workspace][restore]") {
   const QByteArray old = qgetenv("XDG_STATE_HOME");
   qputenv("XDG_STATE_HOME", QByteArray("/tmp/prism-state-test"));
-  REQUIRE(Workspace::defaultStatePath() == QStringLiteral("/tmp/prism-state-test/prism/session.json"));
+  REQUIRE(Workspace::defaultStatePath() ==
+          QStringLiteral("/tmp/prism-state-test/prism/session.json"));
   qunsetenv("XDG_STATE_HOME");
   const QString path = Workspace::defaultStatePath();
   REQUIRE(path.endsWith(QStringLiteral("/prism/session.json")));

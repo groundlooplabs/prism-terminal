@@ -104,7 +104,7 @@ double relative_luminance(vtcore::Rgb color);
 double contrast_ratio(vtcore::Rgb a, vtcore::Rgb b);
 
 struct ContrastIssue {
-  std::string field;   ///< e.g. "foreground/background", "palette[1]/background"
+  std::string field;  ///< e.g. "foreground/background", "palette[1]/background"
   double ratio = 0.0;
   double minimum = 0.0;
 };

@@ -28,8 +28,8 @@ int base_code(MouseButton b) {
 }
 
 bool is_wheel(MouseButton b) {
-  return b == MouseButton::WheelUp || b == MouseButton::WheelDown ||
-         b == MouseButton::WheelLeft || b == MouseButton::WheelRight;
+  return b == MouseButton::WheelUp || b == MouseButton::WheelDown || b == MouseButton::WheelLeft ||
+         b == MouseButton::WheelRight;
 }
 
 }  // namespace

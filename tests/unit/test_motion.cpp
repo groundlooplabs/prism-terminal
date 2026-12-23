@@ -4,11 +4,11 @@
 #include <catch2/catch.hpp>
 
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QQmlComponent>
 #include <QQmlEngine>
-#include <QElapsedTimer>
 #include <QTemporaryDir>
 
 #include "prism/app/motion.hpp"
@@ -244,8 +244,7 @@ TEST_CASE("Motion: injected clock drives smooth progress and spring progress", "
   m.setSpeed(1.0);
   fake_now = 5040;
   const qint64 s0 = 5000;
-  REQUIRE(m.springProgress("snappy", s0) ==
-          Approx(m.springValue("snappy", 40.0)));
+  REQUIRE(m.springProgress("snappy", s0) == Approx(m.springValue("snappy", 40.0)));
   REQUIRE(m.springProgress("snappy", s0, 100.0, 200.0) ==
           Approx(m.springValue("snappy", 40.0, 100.0, 200.0)));
 
@@ -299,12 +298,15 @@ TEST_CASE("Motion: second QML engine still sees the singleton", "[motion][qml]")
   for (int i = 0; i < 3; ++i) {
     QQmlEngine engine;
     QQmlComponent component(&engine);
-    component.setData("import QtQml\nimport Prism 1.0\nQtObject { property int fast: Motion.duration(\"fast\"); property int rev: Motion.revision }",
-                      QUrl(QStringLiteral("qrc:/motion_test_%1.qml").arg(i)));
+    component.setData(
+        "import QtQml\nimport Prism 1.0\nQtObject { property int fast: Motion.duration(\"fast\"); "
+        "property int rev: Motion.revision }",
+        QUrl(QStringLiteral("qrc:/motion_test_%1.qml").arg(i)));
     REQUIRE(component.status() == QQmlComponent::Ready);
     std::unique_ptr<QObject> obj(component.create());
     REQUIRE(obj != nullptr);
-    INFO("engine " << i << " fast=" << obj->property("fast").toInt() << " rev=" << obj->property("rev").toInt()
+    INFO("engine " << i << " fast=" << obj->property("fast").toInt()
+                   << " rev=" << obj->property("rev").toInt()
                    << " expect fast=" << m.duration("fast") << " rev=" << m.revision());
     REQUIRE(obj->property("fast").toInt() == m.duration("fast"));
     REQUIRE(obj->property("rev").toInt() == m.revision());
@@ -312,8 +314,7 @@ TEST_CASE("Motion: second QML engine still sees the singleton", "[motion][qml]")
   m.setSpeed(1.0);
 }
 
-TEST_CASE("Motion: per-frame token evaluation stays inside a 60fps budget",
-          "[motion][perf]") {
+TEST_CASE("Motion: per-frame token evaluation stays inside a 60fps budget", "[motion][perf]") {
   Motion m;
   qint64 fake_now = 0;
   m.setClockForTest([&] { return fake_now; });

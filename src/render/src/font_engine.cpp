@@ -85,9 +85,7 @@ struct FontEngine::Impl {
   std::unordered_map<std::uint64_t, int> fallback_cache;
 
   int divisions() const { return std::max(1, opts.subpixel_divisions); }
-  int variant(bool bold, bool italic) const {
-    return (bold ? 1 : 0) | (italic ? 2 : 0);
-  }
+  int variant(bool bold, bool italic) const { return (bold ? 1 : 0) | (italic ? 2 : 0); }
 
   void set_error(const std::string& msg) {
     if (error.empty()) error = msg;
@@ -233,8 +231,7 @@ void FontEngine::Impl::compute_metrics() {
 }
 
 int FontEngine::Impl::fallback_face(std::uint32_t cp, int var) {
-  const std::uint64_t key = (static_cast<std::uint64_t>(cp) << 2) |
-                            static_cast<std::uint64_t>(var);
+  const std::uint64_t key = (static_cast<std::uint64_t>(cp) << 2) | static_cast<std::uint64_t>(var);
   if (const auto it = fallback_cache.find(key); it != fallback_cache.end()) return it->second;
 
   FcPattern* pat = FcPatternCreate();
@@ -391,9 +388,7 @@ GlyphInfo FontEngine::Impl::rasterize(int font_index, std::uint32_t glyph_id, in
         }
       }
       break;
-    default:
-      glyph_cache.emplace(key, info);
-      return info;
+    default: glyph_cache.emplace(key, info); return info;
   }
 
   for (int attempt = 0; attempt < 2; ++attempt) {
@@ -530,8 +525,8 @@ std::vector<ShapedGlyph> FontEngine::shape(std::string_view utf8, bool bold, boo
     g.glyph_id = gid;
     g.font_index = fi;
     g.cluster = offset;
-    g.x_advance = gid != 0 ? impl_->advance(fi, gid)
-                           : static_cast<float>(impl_->metrics.cell_width);
+    g.x_advance =
+        gid != 0 ? impl_->advance(fi, gid) : static_cast<float>(impl_->metrics.cell_width);
     g.x_advance += static_cast<float>(impl_->opts.letter_spacing);
     out.push_back(g);
   }
@@ -547,8 +542,7 @@ float FontEngine::glyph_advance(int font_index, std::uint32_t glyph_id) {
 }
 
 GlyphInfo FontEngine::glyph_for_codepoint(char32_t cp, int subpixel_x, bool bold, bool italic,
-                                          std::uint32_t* glyph_id_out,
-                                          int* font_index_out) {
+                                          std::uint32_t* glyph_id_out, int* font_index_out) {
   GlyphInfo invalid;
   if (!impl_->valid) return invalid;
   const int var = impl_->variant(bold, italic);
@@ -599,12 +593,12 @@ GlyphSheet FontEngine::render_line(std::string_view utf8, bool bold, bool italic
         for (int col = 0; col < info.atlas_w; ++col) {
           const int dx = origin_x + col;
           if (dx < 0 || dx >= sheet.width) continue;
-          const std::uint8_t* s = atlas +
-                                  (static_cast<std::size_t>(info.atlas_y + row) * impl_->atlas.width() +
-                                   static_cast<std::size_t>(info.atlas_x + col)) *
-                                      4;
-          std::uint8_t* d = sheet.rgba.data() +
-                            (static_cast<std::size_t>(dy) * sheet.width + dx) * 4;
+          const std::uint8_t* s =
+              atlas + (static_cast<std::size_t>(info.atlas_y + row) * impl_->atlas.width() +
+                       static_cast<std::size_t>(info.atlas_x + col)) *
+                          4;
+          std::uint8_t* d =
+              sheet.rgba.data() + (static_cast<std::size_t>(dy) * sheet.width + dx) * 4;
           for (int ch = 0; ch < 4; ++ch) {
             const int v = d[ch] + s[ch] - (d[ch] * s[ch]) / 255;
             d[ch] = static_cast<std::uint8_t>(std::clamp(v, 0, 255));

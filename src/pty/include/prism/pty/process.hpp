@@ -32,8 +32,8 @@ struct Profile {
 
 /// Result of process termination.
 struct ExitStatus {
-  int code = -1;    ///< Exit code when exited normally.
-  int signal = 0;   ///< Terminating signal, or 0.
+  int code = -1;   ///< Exit code when exited normally.
+  int signal = 0;  ///< Terminating signal, or 0.
   bool exited() const noexcept { return code >= 0; }
 };
 
@@ -69,8 +69,8 @@ class Process {
   /// written immediately is buffered until the fd is writable.
   void write(std::span<const std::byte> bytes);
   void write(std::string_view bytes) {
-    write(std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()),
-                                     bytes.size()));
+    write(
+        std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size()));
   }
 
   /// True while buffered output is waiting for the pty to become writable

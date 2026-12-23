@@ -101,8 +101,7 @@ class SessionWorker final : public QObject, public vtcore::Observer {
 
   void start(pty::Profile profile, int rows, int cols, ShellIntegrationSettings settings);
   void stop(int signal);
-  void applyTheme(theme::Theme theme, std::uint64_t serial, bool enabled,
-                  bool respect_user_env);
+  void applyTheme(theme::Theme theme, std::uint64_t serial, bool enabled, bool respect_user_env);
   void write(QByteArray data);
   void resize(int rows, int cols);
   void scrollBy(int lines);
@@ -271,12 +270,10 @@ void SessionWorker::start(pty::Profile profile, int rows, int cols,
   theme_serial_ = settings.theme_serial;
   if (flush_timer_ != nullptr) flush_timer_->stop();
   if (term_) term_->set_observer(nullptr);
-  const std::size_t sb_limit =
-      terminal_settings_.scrollback_lines > 0
-          ? static_cast<std::size_t>(terminal_settings_.scrollback_lines)
-          : std::size_t{0};
-  term_ = std::make_unique<vtcore::Terminal>(
-      vtcore::Terminal::Options{rows, cols, sb_limit});
+  const std::size_t sb_limit = terminal_settings_.scrollback_lines > 0
+                                   ? static_cast<std::size_t>(terminal_settings_.scrollback_lines)
+                                   : std::size_t{0};
+  term_ = std::make_unique<vtcore::Terminal>(vtcore::Terminal::Options{rows, cols, sb_limit});
   term_->set_observer(this);
   term_->set_cursor_shape(terminal_settings_.cursor_shape);
   term_->set_cursor_blink(terminal_settings_.cursor_blink);
@@ -330,19 +327,21 @@ void SessionWorker::start(pty::Profile profile, int rows, int cols,
   running_ = true;
   const int fd = proc_->read_fd();
   read_notifier_ = new QSocketNotifier(fd, QSocketNotifier::Read, this);
-  connect(read_notifier_, &QSocketNotifier::activated, this, [this](QSocketDescriptor, QSocketNotifier::Type) {
-    if (proc_) {
-      proc_->on_readable();
-      updateWriteNotifier();
-    }
-  });
+  connect(read_notifier_, &QSocketNotifier::activated, this,
+          [this](QSocketDescriptor, QSocketNotifier::Type) {
+            if (proc_) {
+              proc_->on_readable();
+              updateWriteNotifier();
+            }
+          });
   write_notifier_ = new QSocketNotifier(fd, QSocketNotifier::Write, this);
-  connect(write_notifier_, &QSocketNotifier::activated, this, [this](QSocketDescriptor, QSocketNotifier::Type) {
-    if (proc_) {
-      proc_->on_writable();
-      updateWriteNotifier();
-    }
-  });
+  connect(write_notifier_, &QSocketNotifier::activated, this,
+          [this](QSocketDescriptor, QSocketNotifier::Type) {
+            if (proc_) {
+              proc_->on_writable();
+              updateWriteNotifier();
+            }
+          });
   write_notifier_->setEnabled(false);
   scheduleSnapshot();
 }
@@ -368,14 +367,16 @@ void SessionWorker::resize(int rows, int cols) {
   cols = std::max(1, cols);
   term_->resize(rows, cols);
   if (proc_ && running_) proc_->resize(rows, cols);
-  const int max_offset = term_->modes().alt_screen ? 0 : static_cast<int>(term_->scrollback().size());
+  const int max_offset =
+      term_->modes().alt_screen ? 0 : static_cast<int>(term_->scrollback().size());
   scroll_offset_ = std::clamp(scroll_offset_, 0, max_offset);
   scheduleSnapshot();
 }
 
 void SessionWorker::scrollBy(int lines) {
   if (!term_) return;
-  const int max_offset = term_->modes().alt_screen ? 0 : static_cast<int>(term_->scrollback().size());
+  const int max_offset =
+      term_->modes().alt_screen ? 0 : static_cast<int>(term_->scrollback().size());
   const int next = std::clamp(scroll_offset_ + lines, 0, max_offset);
   if (next != scroll_offset_) {
     scroll_offset_ = next;
@@ -407,8 +408,8 @@ void SessionWorker::on_cwd_changed(std::string_view cwd) {
 
 void SessionWorker::on_prompt_mark(const vtcore::PromptMark& mark) {
   if (term_ && !term_->modes().alt_screen) {
-    const std::uint64_t line = firstScreenLine() +
-                               static_cast<std::uint64_t>(std::max(0, term_->cursor().row));
+    const std::uint64_t line =
+        firstScreenLine() + static_cast<std::uint64_t>(std::max(0, term_->cursor().row));
     if (mark.kind == vtcore::PromptMark::Kind::PromptStart) {
       if (prompt_start_lines_.empty() || prompt_start_lines_.back() != line) {
         prompt_start_lines_.push_back(line);
@@ -443,7 +444,8 @@ void SessionWorker::on_clipboard_request(std::string_view selection, std::string
   if (osc52_policy_ == static_cast<int>(Session::Osc52Policy::Off)) return;
   constexpr std::size_t kMaxOsc52Bytes = 1024 * 1024;  // a remote host must not flood the clipboard
   if (data.size() > kMaxOsc52Bytes) return;
-  const QString sel = QString::fromLatin1(selection.data(), static_cast<qsizetype>(selection.size()));
+  const QString sel =
+      QString::fromLatin1(selection.data(), static_cast<qsizetype>(selection.size()));
   const QString text = QString::fromUtf8(data.data(), static_cast<qsizetype>(data.size()));
   emit clipboardSetRequested(sel.isEmpty() ? QStringLiteral("c") : sel, text);
 }
@@ -477,8 +479,8 @@ void SessionWorker::applyTerminalSettings(TerminalSettings settings) {
 void SessionWorker::clipboardReply(QString selection, QString text) {
   if (!proc_ || !running_) return;
   const QByteArray utf8 = text.toUtf8();
-  const std::string b64 = base64_encode(
-      std::string_view(utf8.constData(), static_cast<std::size_t>(utf8.size())));
+  const std::string b64 =
+      base64_encode(std::string_view(utf8.constData(), static_cast<std::size_t>(utf8.size())));
   std::string reply = "\x1b]52;";
   reply += selection.toStdString();
   reply += ';';
@@ -566,9 +568,8 @@ std::shared_ptr<const Snapshot> SessionWorker::buildSnapshot() {
 
   // Selection highlight spans.
   if (selection_.active) {
-    const auto ranges = selection_ranges(selection_, cols, [this](std::uint64_t line) {
-      return lineAt(line);
-    });
+    const auto ranges =
+        selection_ranges(selection_, cols, [this](std::uint64_t line) { return lineAt(line); });
     for (const auto& span : selection_view_spans(ranges, snap->first_view_line, rows)) {
       snap->selection.push_back({span.row, span.start_col, span.end_col, span.block, false});
     }
@@ -616,8 +617,7 @@ void SessionWorker::produceSnapshot() {
   std::shared_ptr<const Snapshot> const_snap = std::move(snap);
   if (session_ != nullptr) {
     QMetaObject::invokeMethod(
-        session_,
-        [s = session_, const_snap]() { s->applySnapshot(const_snap); },
+        session_, [s = session_, const_snap]() { s->applySnapshot(const_snap); },
         Qt::QueuedConnection);
   }
 }
@@ -734,10 +734,9 @@ void SessionWorker::jumpToPrompt(int direction) {
   if (!term_ || direction == 0) return;
   const std::uint64_t first_screen = firstScreenLine();
   const std::uint64_t first_retained = term_->scrollback().first_line();
-  const std::uint64_t current_top =
-      first_screen >= static_cast<std::uint64_t>(scroll_offset_)
-          ? first_screen - static_cast<std::uint64_t>(scroll_offset_)
-          : 0;
+  const std::uint64_t current_top = first_screen >= static_cast<std::uint64_t>(scroll_offset_)
+                                        ? first_screen - static_cast<std::uint64_t>(scroll_offset_)
+                                        : 0;
   bool found = false;
   std::uint64_t target = 0;
   if (direction < 0) {
@@ -766,17 +765,15 @@ void SessionWorker::jumpToPrompt(int direction) {
       return;
     }
   }
-  const int new_offset =
-      target >= first_screen
-          ? 0
-          : static_cast<int>(std::min<std::uint64_t>(first_screen - target,
-                                                     term_->scrollback().size()));
+  const int new_offset = target >= first_screen
+                             ? 0
+                             : static_cast<int>(std::min<std::uint64_t>(
+                                   first_screen - target, term_->scrollback().size()));
   if (new_offset != scroll_offset_) {
     scroll_offset_ = new_offset;
     scheduleSnapshot();
   }
 }
-
 
 // ===========================================================================
 // Session facade (GUI thread)
@@ -788,72 +785,79 @@ Session::Session(QObject* parent) : QObject(parent) {
   worker_->moveToThread(thread_);
   connect(thread_, &QThread::finished, worker_, &QObject::deleteLater);
 
-  connect(worker_, &SessionWorker::titleUpdated, this,
-          [this](const QString& title) {
-            if (title_ == title) return;
-            title_ = title;
-            emit titleChanged();
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::cwdUpdated, this,
-          [this](const QString& cwd) {
-            if (cwd_ == cwd) return;
-            cwd_ = cwd;
-            emit cwdChanged();
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::bellRang, this, [this]() { emit bell(); },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::spawnFailed, this,
-          [this](const QString& error) {
-            running_ = false;
-            emit runningChanged();
-            emit startFailed(error);
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::exitOccurred, this,
-          [this](int code, int signal) {
-            running_ = false;
-            emit runningChanged();
-            emit exited(code, signal);
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::textCopied, this,
-          [this](const QString& text) {
-            last_copied_text_ = text;
-            set_system_clipboard(QStringLiteral("c"), text);
-            emit selectionCopied(text);
-            emit textCopied(text);
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::clipboardSetRequested, this,
-          [this](const QString& selection, const QString& text) {
-            last_copied_text_ = text;
-            set_system_clipboard(selection, text);
-            emit clipboardWritten(selection, text);
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::clipboardQueryRequested, this,
-          [this](const QString& selection) {
-            const QString text = get_system_clipboard(selection);
-            SessionWorker* w = worker_;
-            if (w == nullptr) return;
-            QMetaObject::invokeMethod(
-                w, [w, selection, text]() { w->clipboardReply(selection, text); },
-                Qt::QueuedConnection);
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::searchChanged, this,
-          [this](int total, int current) {
-            search_total_ = total;
-            search_current_ = current;
-            emit searchStateChanged();
-            emit searchResultsChanged(total, current);
-          },
-          Qt::QueuedConnection);
-  connect(worker_, &SessionWorker::promptMarked, this,
-          [this](int kind, int exit_code) { emit promptMark(kind, exit_code); },
-          Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::titleUpdated, this,
+      [this](const QString& title) {
+        if (title_ == title) return;
+        title_ = title;
+        emit titleChanged();
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::cwdUpdated, this,
+      [this](const QString& cwd) {
+        if (cwd_ == cwd) return;
+        cwd_ = cwd;
+        emit cwdChanged();
+      },
+      Qt::QueuedConnection);
+  connect(worker_, &SessionWorker::bellRang, this, [this]() { emit bell(); }, Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::spawnFailed, this,
+      [this](const QString& error) {
+        running_ = false;
+        emit runningChanged();
+        emit startFailed(error);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::exitOccurred, this,
+      [this](int code, int signal) {
+        running_ = false;
+        emit runningChanged();
+        emit exited(code, signal);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::textCopied, this,
+      [this](const QString& text) {
+        last_copied_text_ = text;
+        set_system_clipboard(QStringLiteral("c"), text);
+        emit selectionCopied(text);
+        emit textCopied(text);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::clipboardSetRequested, this,
+      [this](const QString& selection, const QString& text) {
+        last_copied_text_ = text;
+        set_system_clipboard(selection, text);
+        emit clipboardWritten(selection, text);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::clipboardQueryRequested, this,
+      [this](const QString& selection) {
+        const QString text = get_system_clipboard(selection);
+        SessionWorker* w = worker_;
+        if (w == nullptr) return;
+        QMetaObject::invokeMethod(
+            w, [w, selection, text]() { w->clipboardReply(selection, text); },
+            Qt::QueuedConnection);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::searchChanged, this,
+      [this](int total, int current) {
+        search_total_ = total;
+        search_current_ = current;
+        emit searchStateChanged();
+        emit searchResultsChanged(total, current);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::promptMarked, this,
+      [this](int kind, int exit_code) { emit promptMark(kind, exit_code); }, Qt::QueuedConnection);
 
   thread_->start();
 }
@@ -887,8 +891,7 @@ void Session::applySnapshot(std::shared_ptr<const Snapshot> snapshot) {
 }
 
 void Session::start(const pty::Profile& profile, int rows, int cols) {
-  const std::string shell_path =
-      profile.shell.empty() ? pty::default_shell() : profile.shell;
+  const std::string shell_path = profile.shell.empty() ? pty::default_shell() : profile.shell;
   shell_name_ = QFileInfo(QString::fromStdString(shell_path)).fileName();
   running_ = true;
   emit runningChanged();
@@ -912,9 +915,7 @@ void Session::setTheme(const theme::Theme& theme, std::uint64_t serial) {
   const bool enabled = integration_.enabled;
   const bool respect = integration_.respect_user_env;
   QMetaObject::invokeMethod(
-      w, [w, theme, serial, enabled, respect]() {
-        w->applyTheme(theme, serial, enabled, respect);
-      },
+      w, [w, theme, serial, enabled, respect]() { w->applyTheme(theme, serial, enabled, respect); },
       Qt::QueuedConnection);
 }
 
@@ -969,7 +970,8 @@ void Session::setSelection(SelectionMode mode, std::uint64_t anchor_line, int an
   SessionWorker* w = worker_;
   if (w == nullptr) return;
   QMetaObject::invokeMethod(
-      w, [w, mode, anchor_line, anchor_col, extent_line, extent_col]() {
+      w,
+      [w, mode, anchor_line, anchor_col, extent_line, extent_col]() {
         w->setSelection(mode, anchor_line, anchor_col, extent_line, extent_col);
       },
       Qt::QueuedConnection);
@@ -1022,8 +1024,8 @@ void Session::clearSearch() {
 void Session::jumpToPrompt(int direction) {
   SessionWorker* w = worker_;
   if (w == nullptr) return;
-  QMetaObject::invokeMethod(w, [w, direction]() { w->jumpToPrompt(direction); },
-                            Qt::QueuedConnection);
+  QMetaObject::invokeMethod(
+      w, [w, direction]() { w->jumpToPrompt(direction); }, Qt::QueuedConnection);
 }
 
 void Session::setTerminalSettings(const TerminalSettings& settings) {
@@ -1031,8 +1033,7 @@ void Session::setTerminalSettings(const TerminalSettings& settings) {
   SessionWorker* w = worker_;
   if (w == nullptr) return;
   QMetaObject::invokeMethod(
-      w, [w, settings]() { w->applyTerminalSettings(settings); },
-      Qt::QueuedConnection);
+      w, [w, settings]() { w->applyTerminalSettings(settings); }, Qt::QueuedConnection);
 }
 
 void Session::queueOsc52Policy() {

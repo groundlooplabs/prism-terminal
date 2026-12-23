@@ -50,11 +50,11 @@ TEST_CASE("Percent decoding", "[util]") {
 TEST_CASE("Code point display widths", "[util]") {
   REQUIRE(codepoint_width('a') == 1);
   REQUIRE(codepoint_width(0x00E9) == 1);
-  REQUIRE(codepoint_width(0x4E2D) == 2);      // 中
-  REQUIRE(codepoint_width(0x1F600) == 2);     // 😀
-  REQUIRE(codepoint_width(0x0301) == 0);      // combining acute
-  REQUIRE(codepoint_width(0x200B) == 0);      // zero width space
-  REQUIRE(codepoint_width(0xFE0F) == 0);      // variation selector
+  REQUIRE(codepoint_width(0x4E2D) == 2);   // 中
+  REQUIRE(codepoint_width(0x1F600) == 2);  // 😀
+  REQUIRE(codepoint_width(0x0301) == 0);   // combining acute
+  REQUIRE(codepoint_width(0x200B) == 0);   // zero width space
+  REQUIRE(codepoint_width(0xFE0F) == 0);   // variation selector
   REQUIRE(codepoint_width(0x00) == -1);
   REQUIRE(codepoint_width(0x1B) == -1);
   REQUIRE(codepoint_width(0x7F) == -1);

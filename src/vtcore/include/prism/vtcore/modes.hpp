@@ -8,8 +8,8 @@ namespace prism::vtcore {
 
 enum class MouseReporting : std::uint8_t {
   None = 0,
-  X10 = 1,      ///< DECSET 9: press only, legacy encoding.
-  Normal = 2,   ///< DECSET 1000
+  X10 = 1,          ///< DECSET 9: press only, legacy encoding.
+  Normal = 2,       ///< DECSET 1000
   ButtonEvent = 3,  ///< DECSET 1002: drag while a button is held
   AnyEvent = 4,     ///< DECSET 1003: all motion
 };

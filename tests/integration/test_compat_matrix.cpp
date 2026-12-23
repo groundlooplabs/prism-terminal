@@ -210,10 +210,8 @@ TEST_CASE("Dotfile compat (bash): PROMPT_COMMAND array, custom PS0, aliases", "[
   REQUIRE(h.wait_text("ALIASED"));
   REQUIRE_FALSE(h.has_error_text());
   h.send("printf 'HLEN:%s\\n' \"${#LS_COLORS}\"");
-  const std::size_t expected_len = prism::theme::Theme::default_dark()
-                                       .export_env()
-                                       .front()
-                                       .second.size();
+  const std::size_t expected_len =
+      prism::theme::Theme::default_dark().export_env().front().second.size();
   // export_env()[0] is LS_COLORS.
   REQUIRE(h.wait_text("HLEN:" + std::to_string(expected_len)));
   REQUIRE(read_file(home + "/.bashrc") == bashrc);
@@ -309,10 +307,8 @@ TEST_CASE("Dotfile compat (zsh): omz/p10k/starship-style prompts, hooks and high
       REQUIRE(h.wait_text(expected));
     }
     // Live theme remains applied.
-    const std::size_t ls_len = prism::theme::Theme::default_dark()
-                                   .export_env()
-                                   .front()
-                                   .second.size();
+    const std::size_t ls_len =
+        prism::theme::Theme::default_dark().export_env().front().second.size();
     h.send("printf 'ZLEN:%s\\n' \"${#LS_COLORS}\"");
     REQUIRE(h.wait_text("ZLEN:" + std::to_string(ls_len)));
     REQUIRE_FALSE(h.has_error_text());
@@ -389,8 +385,7 @@ TEST_CASE("Dotfile compat (fish): prompt function and config load", "[compat][fi
   REQUIRE(h.wait_code(1, 1));
   h.send("sh -c 'exit 6'");
   REQUIRE(h.wait_code(6, 1));
-  const std::size_t ls_len =
-      prism::theme::Theme::default_dark().export_env().front().second.size();
+  const std::size_t ls_len = prism::theme::Theme::default_dark().export_env().front().second.size();
   h.send("printf 'FLEN:%s\\n' (string length -- \"$LS_COLORS\")");
   REQUIRE(h.wait_text("FLEN:" + std::to_string(ls_len)));
   h.send("exit 0");

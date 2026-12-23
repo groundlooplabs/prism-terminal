@@ -13,8 +13,8 @@
 #include <QFile>
 #include <QFont>
 #include <QGuiApplication>
-#include <QKeyEvent>
 #include <QImage>
+#include <QKeyEvent>
 #include <QMetaObject>
 #include <QQuickItem>
 #include <QQuickView>
@@ -42,6 +42,7 @@
 #include "prism/session/profiles.hpp"
 #include "prism/session/workspace.hpp"
 #include "prism/theme/theme.hpp"
+#include "grab_image.hpp"
 
 using namespace prism::app;
 using namespace prism::config;
@@ -64,9 +65,7 @@ void initQml() {
 struct EnvGuard {
   QByteArray name;
   QByteArray old;
-  EnvGuard(const char* n, const QByteArray& value) : name(n), old(qgetenv(n)) {
-    qputenv(n, value);
-  }
+  EnvGuard(const char* n, const QByteArray& value) : name(n), old(qgetenv(n)) { qputenv(n, value); }
   ~EnvGuard() {
     if (old.isEmpty()) qunsetenv(name.constData());
     else qputenv(name.constData(), old);
@@ -165,8 +164,8 @@ struct SettingsFixture {
       Motion::instance().setConfigReduceMotion(!animations || cfg.appearance.reduce_motion);
       auto resolved = prism::session::resolve_profile(cfg);
       const std::string theme_name = resolved ? resolved->theme : cfg.appearance.theme;
-      controller->setTheme(prism::theme::find_theme(theme_name)
-                               .value_or(prism::theme::Theme::default_dark()));
+      controller->setTheme(
+          prism::theme::find_theme(theme_name).value_or(prism::theme::Theme::default_dark()));
       controller->setTerminalAppearance(
           QString::fromStdString(resolved ? resolved->font_family : cfg.appearance.font_family),
           resolved ? resolved->font_size : cfg.appearance.font_size, cfg.appearance.line_height,
@@ -174,10 +173,9 @@ struct SettingsFixture {
       controller->setWindowAppearance(cfg.appearance.opacity, cfg.appearance.blur);
       controller->setBackgroundOpacity(cfg.appearance.background_opacity);
       controller->setUiScale(cfg.appearance.ui_scale);
-      controller->setTerminalSettings(cfg.terminal.scrollback_lines,
-                                      QString::fromStdString(cfg.terminal.cursor_shape),
-                                      cfg.terminal.cursor_blink, cfg.terminal.copy_on_select,
-                                      cfg.terminal.bell);
+      controller->setTerminalSettings(
+          cfg.terminal.scrollback_lines, QString::fromStdString(cfg.terminal.cursor_shape),
+          cfg.terminal.cursor_blink, cfg.terminal.copy_on_select, cfg.terminal.bell);
       controller->setConfirmMultilinePaste(cfg.terminal.confirm_multiline_paste);
     });
     pump(30);
@@ -251,7 +249,7 @@ struct SettingsFixture {
 
   QImage grab() {
     pump(30);
-    return view->grabWindow();
+    return prism::test::grab_window(*view);
   }
 };
 
@@ -277,12 +275,9 @@ TEST_CASE("Settings UI: every schema key maps to a control and nothing else", "[
     const char* nav;
     const char* page;
   } pages[] = {
-      {"appearance", "settingsPage_appearance"},
-      {"fonts", "settingsPage_fonts"},
-      {"terminal", "settingsPage_terminal"},
-      {"shell", "settingsPage_shell"},
-      {"keys", "settingsPage_keybindings"},
-      {"themeeditor", "settingsPage_themeeditor"},
+      {"appearance", "settingsPage_appearance"}, {"fonts", "settingsPage_fonts"},
+      {"terminal", "settingsPage_terminal"},     {"shell", "settingsPage_shell"},
+      {"keys", "settingsPage_keybindings"},      {"themeeditor", "settingsPage_themeeditor"},
       {"advanced", "settingsPage_advanced"},
   };
   for (const auto& page : pages) {
@@ -531,8 +526,8 @@ TEST_CASE("Settings UI: terminal, shell and profile pages edit config", "[settin
   REQUIRE(saved.shell == "/bin/bash");
   REQUIRE(saved.args == (std::vector<std::string>{"-l", "-i"}));
   REQUIRE(saved.cwd == f.tmp.path().toStdString());
-  REQUIRE(saved.env == (std::vector<std::pair<std::string, std::string>>{{"A", "1"},
-                                                                         {"B", "two words"}}));
+  REQUIRE(saved.env ==
+          (std::vector<std::pair<std::string, std::string>>{{"A", "1"}, {"B", "two words"}}));
   REQUIRE(saved.login_shell == true);
   REQUIRE(saved.theme == "nord");
   REQUIRE(saved.font_family == "DejaVu Sans Mono");
@@ -583,8 +578,9 @@ TEST_CASE("Settings UI: keybindings editor explains conflicts", "[settings][ui]"
   REQUIRE(f.store.config().keybindings.count("F6") == 1);
   REQUIRE(f.store.config().keybindings.at("F6") == "tab.new");
   REQUIRE(f.settings->lastError().contains("already bound to tab.new"));
-  REQUIRE(wait_until([&] { return f.item("keybindingError") != nullptr &&
-                                 f.item("keybindingError")->isVisible(); }));
+  REQUIRE(wait_until([&] {
+    return f.item("keybindingError") != nullptr && f.item("keybindingError")->isVisible();
+  }));
   REQUIRE(f.item("keybindingError")->property("text").toString().contains("already bound"));
 
   // Invalid sequence is reported.
@@ -602,8 +598,7 @@ TEST_CASE("Settings UI: keybindings editor explains conflicts", "[settings][ui]"
   REQUIRE(f.item("keybindingInfo")->property("text").toString().contains("Reset"));
 }
 
-TEST_CASE("Settings UI: Ctrl+T binds to tab.new without a false conflict",
-          "[settings][ui][keys]") {
+TEST_CASE("Settings UI: Ctrl+T binds to tab.new without a false conflict", "[settings][ui][keys]") {
   SettingsFixture f;
   f.openSettings();
   f.openPage("keys", "settingsPage_keybindings");
@@ -623,8 +618,8 @@ TEST_CASE("Settings UI: Ctrl+T binds to tab.new without a false conflict",
   const auto single = kb.resolve({*prism::config::KeyChord::parse("Ctrl+T")});
   REQUIRE(single.status == prism::config::ResolveResult::Status::Matched);
   REQUIRE(single.command == "tab.new");
-  const auto chord =
-      kb.resolve({*prism::config::KeyChord::parse("Ctrl+K"), *prism::config::KeyChord::parse("Ctrl+T")});
+  const auto chord = kb.resolve(
+      {*prism::config::KeyChord::parse("Ctrl+K"), *prism::config::KeyChord::parse("Ctrl+T")});
   REQUIRE(chord.status == prism::config::ResolveResult::Status::Matched);
   REQUIRE(chord.command == "tab.new");
 }
@@ -646,8 +641,8 @@ TEST_CASE("Settings UI: advanced TOML editor validates and reloads", "[settings]
   REQUIRE(f.store.config().appearance.font_size == Approx(17.0));
   REQUIRE(f.store.config().terminal.scrollback_lines == 3210);
   REQUIRE(f.settings->lastInfo().contains("warning"));
-  REQUIRE(wait_until([&] { return f.item("advancedInfo") != nullptr &&
-                                 f.item("advancedInfo")->isVisible(); }));
+  REQUIRE(wait_until(
+      [&] { return f.item("advancedInfo") != nullptr && f.item("advancedInfo")->isVisible(); }));
   REQUIRE(f.item("advancedInfo")->property("text").toString().contains("warning"));
   REQUIRE(f.settings->lastError().isEmpty());
 
@@ -656,8 +651,8 @@ TEST_CASE("Settings UI: advanced TOML editor validates and reloads", "[settings]
   SettingsFixture::clickButton(f.item("applyRawToml"));
   REQUIRE_FALSE(f.settings->lastError().isEmpty());
   REQUIRE(f.store.config().appearance.font_size == Approx(17.0));
-  REQUIRE(wait_until([&] { return f.item("advancedError") != nullptr &&
-                                 f.item("advancedError")->isVisible(); }));
+  REQUIRE(wait_until(
+      [&] { return f.item("advancedError") != nullptr && f.item("advancedError")->isVisible(); }));
 
   // Out-of-range value is rejected too.
   raw->setProperty("text", QStringLiteral("[appearance]\nfont_size = 999\n"));
@@ -880,8 +875,7 @@ TEST_CASE("Settings UI: page transitions follow Motion and reduce motion",
   REQUIRE(loader->opacity() >= 0.999);
 }
 
-TEST_CASE("Settings UI: theme changes cross-fade terminal colors",
-          "[settings][ui][motion]") {
+TEST_CASE("Settings UI: theme changes cross-fade terminal colors", "[settings][ui][motion]") {
   SettingsFixture f(true);
   QQuickItem* term = f.item("terminal_1");
   REQUIRE(term != nullptr);
@@ -894,13 +888,13 @@ TEST_CASE("Settings UI: theme changes cross-fade terminal colors",
   REQUIRE(f.settings->setValue("appearance.theme", "nord"));
   REQUIRE(f.controller->themeBackground() == target);
   // The TerminalView background binding animates toward the new theme.
-  REQUIRE(wait_until([&] {
-    const QColor c = term->property("background").value<QColor>();
-    return c != before && c != target;
-  }, 1500));
-  REQUIRE(wait_until([&] {
-    return term->property("background").value<QColor>() == target;
-  }, 5000));
+  REQUIRE(wait_until(
+      [&] {
+        const QColor c = term->property("background").value<QColor>();
+        return c != before && c != target;
+      },
+      1500));
+  REQUIRE(wait_until([&] { return term->property("background").value<QColor>() == target; }, 5000));
 }
 
 TEST_CASE("Accessibility: keyboard drives settings and chrome labels are exposed",
@@ -928,7 +922,8 @@ TEST_CASE("Accessibility: keyboard drives settings and chrome labels are exposed
   REQUIRE(wait_until([&] { return nav_appearance->hasActiveFocus(); }, 2000));
 
   // Screen-reader metadata on panel, navigation and close button.
-  QAccessibleInterface* panel_iface = QAccessible::queryAccessibleInterface(f.item("settingsPanel"));
+  QAccessibleInterface* panel_iface =
+      QAccessible::queryAccessibleInterface(f.item("settingsPanel"));
   REQUIRE(panel_iface != nullptr);
   REQUIRE(panel_iface->role() == QAccessible::Dialog);
   REQUIRE(panel_iface->text(QAccessible::Name) == QStringLiteral("Settings"));
@@ -936,7 +931,8 @@ TEST_CASE("Accessibility: keyboard drives settings and chrome labels are exposed
   REQUIRE(nav_iface != nullptr);
   REQUIRE(nav_iface->role() == QAccessible::PageTab);
   REQUIRE(nav_iface->text(QAccessible::Name) == QStringLiteral("Appearance"));
-  QAccessibleInterface* close_iface = QAccessible::queryAccessibleInterface(f.item("settingsClose"));
+  QAccessibleInterface* close_iface =
+      QAccessible::queryAccessibleInterface(f.item("settingsClose"));
   REQUIRE(close_iface != nullptr);
   REQUIRE(close_iface->role() == QAccessible::PushButton);
   REQUIRE(close_iface->text(QAccessible::Name) == QStringLiteral("Close settings"));
@@ -1006,12 +1002,12 @@ TEST_CASE("Accessibility: keyboard drives settings and chrome labels are exposed
   QAccessibleInterface* name_iface = QAccessible::queryAccessibleInterface(name_field);
   REQUIRE(name_iface != nullptr);
   REQUIRE(name_iface->text(QAccessible::Name) == QStringLiteral("Theme name"));
-  QAccessibleInterface* save_iface = QAccessible::queryAccessibleInterface(f.item("themeSaveApply"));
+  QAccessibleInterface* save_iface =
+      QAccessible::queryAccessibleInterface(f.item("themeSaveApply"));
   REQUIRE(save_iface != nullptr);
   REQUIRE(save_iface->text(QAccessible::Name) == QStringLiteral("Save and apply theme"));
   f.openPage("keys", "settingsPage_keybindings");
-  QAccessibleInterface* set_iface =
-      QAccessible::queryAccessibleInterface(f.item("kbSet_tab.new"));
+  QAccessibleInterface* set_iface = QAccessible::queryAccessibleInterface(f.item("kbSet_tab.new"));
   REQUIRE(set_iface != nullptr);
   REQUIRE(set_iface->text(QAccessible::Name).contains(QStringLiteral("Set shortcut for New tab")));
 

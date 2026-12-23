@@ -10,8 +10,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <iomanip>
+#include <iterator>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -118,8 +118,7 @@ std::string fg_sgr(vtcore::Rgb c, bool bold = false) {
 }
 
 std::string bg_sgr(vtcore::Rgb c) {
-  return "48;2;" + std::to_string(c.r) + ";" + std::to_string(c.g) + ";" +
-         std::to_string(c.b);
+  return "48;2;" + std::to_string(c.r) + ";" + std::to_string(c.g) + ";" + std::to_string(c.b);
 }
 
 std::string join_entries(const std::vector<std::pair<std::string, std::string>>& entries) {
@@ -171,8 +170,7 @@ std::optional<vtcore::Rgb> parse_color(std::string_view text) {
     for (int i = 0; i < 3; ++i) {
       if (!hex_digit(text[1 + static_cast<std::size_t>(i)], d[i])) return std::nullopt;
     }
-    return vtcore::Rgb{static_cast<std::uint8_t>(d[0] * 17),
-                       static_cast<std::uint8_t>(d[1] * 17),
+    return vtcore::Rgb{static_cast<std::uint8_t>(d[0] * 17), static_cast<std::uint8_t>(d[1] * 17),
                        static_cast<std::uint8_t>(d[2] * 17)};
   }
   if (text.size() == 7 && text[0] == '#') {
@@ -242,7 +240,9 @@ std::optional<Theme> Theme::from_toml(std::string_view toml, std::string* error)
     const char* name;
     vtcore::Rgb* target;
   };
-  const Field root_fields[] = {{"foreground", &t.fg}, {"background", &t.bg}, {"cursor", &t.cursor},
+  const Field root_fields[] = {{"foreground", &t.fg},
+                               {"background", &t.bg},
+                               {"cursor", &t.cursor},
                                {"selection_fg", &t.selection_fg},
                                {"selection_bg", &t.selection_bg}};
   for (const auto& f : root_fields) {
@@ -276,13 +276,12 @@ std::optional<Theme> Theme::from_toml(std::string_view toml, std::string* error)
   if (const toml::node* ui_node = tbl.get("ui")) {
     const auto* ui = ui_node->as_table();
     if (ui == nullptr) return fail("ui must be a table");
-    const Field ui_fields[] = {
-        {"background", &t.ui_bg}, {"foreground", &t.ui_fg}, {"muted", &t.ui_muted},
-        {"border", &t.ui_border},  {"accent", &t.ui_accent}, {"error", &t.ui_error},
-        {"warning", &t.ui_warning}, {"success", &t.ui_success}};
+    const Field ui_fields[] = {{"background", &t.ui_bg},   {"foreground", &t.ui_fg},
+                               {"muted", &t.ui_muted},     {"border", &t.ui_border},
+                               {"accent", &t.ui_accent},   {"error", &t.ui_error},
+                               {"warning", &t.ui_warning}, {"success", &t.ui_success}};
     for (const auto& f : ui_fields) {
-      if (auto r = read_color(ui->get(f.name), (std::string("ui.") + f.name).c_str(),
-                              *f.target);
+      if (auto r = read_color(ui->get(f.name), (std::string("ui.") + f.name).c_str(), *f.target);
           !r) {
         return std::nullopt;
       }
@@ -408,17 +407,16 @@ std::vector<std::pair<std::string, std::string>> Theme::export_env() const {
   const std::string border_h = color_hex(ui_border);
   const std::string sel_h = color_hex(selection_bg);
   const std::string mark_h = color_hex(ui_success);
-  env.emplace_back(
-      "FZF_DEFAULT_OPTS",
-      "--color=fg:" + fg_h + ",bg:" + bg_h + ",hl:" + accent_h + ",fg+:" + fg_h + ",bg+:" +
-          sel_h + ",hl+:" + accent_h + ",info:" + muted_h + ",border:" + border_h +
-          ",prompt:" + accent_h + ",pointer:" + accent_h + ",marker:" + mark_h +
-          ",spinner:" + accent_h + ",header:" + muted_h);
+  env.emplace_back("FZF_DEFAULT_OPTS",
+                   "--color=fg:" + fg_h + ",bg:" + bg_h + ",hl:" + accent_h + ",fg+:" + fg_h +
+                       ",bg+:" + sel_h + ",hl+:" + accent_h + ",info:" + muted_h +
+                       ",border:" + border_h + ",prompt:" + accent_h + ",pointer:" + accent_h +
+                       ",marker:" + mark_h + ",spinner:" + accent_h + ",header:" + muted_h);
 
-  env.emplace_back("GCC_COLORS",
-                   "error=01;" + fg_sgr(palette[1]) + ":warning=01;" + fg_sgr(palette[3]) +
-                       ":note=01;" + fg_sgr(palette[6]) + ":caret=01;" + fg_sgr(palette[2]) +
-                       ":locus=01;" + fg_sgr(fg) + ":quote=01;" + fg_sgr(palette[5]));
+  env.emplace_back("GCC_COLORS", "error=01;" + fg_sgr(palette[1]) + ":warning=01;" +
+                                     fg_sgr(palette[3]) + ":note=01;" + fg_sgr(palette[6]) +
+                                     ":caret=01;" + fg_sgr(palette[2]) + ":locus=01;" + fg_sgr(fg) +
+                                     ":quote=01;" + fg_sgr(palette[5]));
 
   for (const auto& [k, v] : shell_overrides) {
     auto it = std::find_if(env.begin(), env.end(), [&](const auto& p) { return p.first == k; });
@@ -489,10 +487,8 @@ std::string Theme::export_shell(Shell shell, std::uint64_t serial, bool respect_
     out << "ZSH_HIGHLIGHT_STYLES[alias]='fg=" << color_hex(palette[5]) << "'\n";
     out << "ZSH_HIGHLIGHT_STYLES[path]='fg=" << color_hex(palette[4]) << "'\n";
     out << "ZSH_HIGHLIGHT_STYLES[comment]='fg=" << muted << "'\n";
-    out << "ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=" << color_hex(palette[3])
-        << "'\n";
-    out << "ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=" << color_hex(palette[3])
-        << "'\n";
+    out << "ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=" << color_hex(palette[3]) << "'\n";
+    out << "ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=" << color_hex(palette[3]) << "'\n";
     out << "ZSH_HIGHLIGHT_STYLES[redirection]='fg=" << color_hex(palette[5]) << "'\n";
     out << "ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=" << color_hex(palette[1]) << "'\n";
     out << "ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=" << muted << "'\n";
@@ -600,7 +596,8 @@ double contrast_ratio(vtcore::Rgb a, vtcore::Rgb b) {
 void ensure_ui_contrast(Theme& theme) {
   auto mix_toward = [](vtcore::Rgb from, vtcore::Rgb to, double t) {
     auto mix = [t](std::uint8_t x, std::uint8_t y) {
-      const double v = static_cast<double>(x) + (static_cast<double>(y) - static_cast<double>(x)) * t;
+      const double v =
+          static_cast<double>(x) + (static_cast<double>(y) - static_cast<double>(x)) * t;
       return static_cast<std::uint8_t>(v + 0.5);
     };
     return vtcore::Rgb{mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b)};

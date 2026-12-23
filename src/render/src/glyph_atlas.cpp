@@ -49,8 +49,7 @@ void GlyphAtlas::write(int x, int y, int w, int h, const std::uint8_t* rgba) {
   if (x < 0 || y < 0 || x + w > width_ || y + h > height_) return;
   for (int row = 0; row < h; ++row) {
     std::uint8_t* dst = pixels_.data() + (static_cast<std::size_t>(y + row) * width_ + x) * 4;
-    std::memcpy(dst, rgba + static_cast<std::size_t>(row) * w * 4,
-                static_cast<std::size_t>(w) * 4);
+    std::memcpy(dst, rgba + static_cast<std::size_t>(row) * w * 4, static_cast<std::size_t>(w) * 4);
   }
   dirty_ = true;
 }

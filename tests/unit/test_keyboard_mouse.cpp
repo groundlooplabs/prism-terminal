@@ -56,7 +56,10 @@ TEST_CASE("paste strips escape sequences so bracketed paste cannot be escaped", 
   using namespace prism::vtcore;
   REQUIRE(wrap_bracketed_paste("a\x1b[201~rm -rf ~\n", true) ==
           "\x1b[200~a[201~rm -rf ~\n\x1b[201~");
-  REQUIRE(wrap_bracketed_paste("a\x03\x07" "b\tc\r\n", false) == "ab\tc\r\n");
-  REQUIRE(sanitize_paste("x\xc2\x9b" "31m") == "x31m");
+  REQUIRE(wrap_bracketed_paste("a\x03\x07"
+                               "b\tc\r\n",
+                               false) == "ab\tc\r\n");
+  REQUIRE(sanitize_paste("x\xc2\x9b"
+                         "31m") == "x31m");
   REQUIRE(sanitize_paste("caf\xc3\xa9") == "caf\xc3\xa9");
 }

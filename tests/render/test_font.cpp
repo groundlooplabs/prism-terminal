@@ -16,9 +16,7 @@ using namespace prism::render;
 
 namespace {
 
-std::string test_font(const char* name) {
-  return std::string(PRISM_TEST_FONT_DIR) + "/" + name;
-}
+std::string test_font(const char* name) { return std::string(PRISM_TEST_FONT_DIR) + "/" + name; }
 
 FontOptions dejavu_options(double pixel_size = 16.0) {
   FontOptions o;
@@ -165,7 +163,8 @@ TEST_CASE("FontEngine: rasterization into atlas, caching and subpixel buckets", 
   for (int row = 0; row < a.atlas_h && !any; ++row) {
     for (int col = 0; col < a.atlas_w; ++col) {
       const std::size_t off = (static_cast<std::size_t>(a.atlas_y + row) * engine.atlas().width() +
-                               static_cast<std::size_t>(a.atlas_x + col)) * 4;
+                               static_cast<std::size_t>(a.atlas_x + col)) *
+                              4;
       if (px[off + 3] != 0) {
         any = true;
         break;
@@ -306,7 +305,6 @@ TEST_CASE("FontEngine: render_line glyph sheet", "[font][sheet]") {
   REQUIRE(empty_alpha == 0);
 }
 
-
 TEST_CASE("FontEngine: golden glyph sheet", "[font][golden]") {
   FontEngine engine(dejavu_options(16.0));
   REQUIRE(engine.is_valid());
@@ -317,7 +315,8 @@ TEST_CASE("FontEngine: golden glyph sheet", "[font][golden]") {
   // Composite premultiplied RGBA over the default terminal background.
   const int bg_r = 0x12, bg_g = 0x12, bg_b = 0x16;
   std::vector<std::uint8_t> rgb(static_cast<std::size_t>(sheet.width) * sheet.height * 3);
-  for (std::size_t i = 0, p = 0; i < static_cast<std::size_t>(sheet.width) * sheet.height; ++i, p += 4) {
+  for (std::size_t i = 0, p = 0; i < static_cast<std::size_t>(sheet.width) * sheet.height;
+       ++i, p += 4) {
     const int a = sheet.rgba[p + 3];
     const int r = sheet.rgba[p + 0] + bg_r * (255 - a) / 255;
     const int g = sheet.rgba[p + 1] + bg_g * (255 - a) / 255;

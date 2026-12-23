@@ -76,8 +76,7 @@ std::optional<ResolvedProfile> resolve_profile(const config::Config& config,
   }
 
   out.theme = found->theme.empty() ? config.appearance.theme : found->theme;
-  out.font_family =
-      found->font_family.empty() ? config.appearance.font_family : found->font_family;
+  out.font_family = found->font_family.empty() ? config.appearance.font_family : found->font_family;
   out.font_size = found->font_size > 0.0 ? found->font_size : config.appearance.font_size;
   out.line_height = config.appearance.line_height;
   out.ligatures = config.appearance.ligatures;

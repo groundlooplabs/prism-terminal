@@ -59,9 +59,7 @@ bool have_shell(const char* shell) {
   return std::system(cmd.c_str()) == 0;
 }
 
-bool is_linux_user_shell(const char* path) {
-  return ::access(path, X_OK) == 0;
-}
+bool is_linux_user_shell(const char* path) { return ::access(path, X_OK) == 0; }
 
 struct ShellHarness {
   Session session;

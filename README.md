@@ -278,7 +278,8 @@ Run the terminal:
 ./build/debug/bin/prism
 ```
 
-Offscreen UI tests use Mesa OpenGL:
+Offscreen UI tests use OpenGL and need an X display (`DISPLAY`); on a headless
+machine run them under `xvfb-run -a`:
 
 ```sh
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=opengl QSG_RHI_BACKEND=opengl \
@@ -290,7 +291,7 @@ Regenerate goldens after intentional output changes:
 ```sh
 PRISM_UPDATE_GOLDEN=1 ./build/debug/bin/test_theme
 PRISM_UPDATE_GOLDEN=1 ./build/debug/bin/test_font "FontEngine: golden glyph sheet"
-PRISM_UPDATE_GOLDEN=1 ./build/debug/bin/test_settings_ui "[golden]"
+PRISM_UPDATE_GOLDEN=1 ctest --preset debug -R test_settings_ui  # uses the bundled fonts
 ```
 
 Replay a recorded pty capture through `vtcore` (differential harness):

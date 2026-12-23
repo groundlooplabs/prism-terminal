@@ -81,8 +81,7 @@ std::optional<Theme> alacritty(std::string_view toml_text, std::string* error) {
   t.shell_overrides.clear();
   bool any = false;
 
-  auto read_color = [&](const toml::table* tab, const char* key,
-                        vtcore::Rgb& out) -> bool {
+  auto read_color = [&](const toml::table* tab, const char* key, vtcore::Rgb& out) -> bool {
     if (tab == nullptr) return true;
     const toml::node* node = tab->get(key);
     if (node == nullptr) return true;
@@ -109,14 +108,13 @@ std::optional<Theme> alacritty(std::string_view toml_text, std::string* error) {
     if (!read_color(&cur, "cursor", t.cursor)) return std::nullopt;
     if (!read_color(&cur, "text", t.selection_fg)) return std::nullopt;
   }
-  if (const toml::node* sel = c.get("selection");
-      sel != nullptr && sel->as_table() != nullptr) {
+  if (const toml::node* sel = c.get("selection"); sel != nullptr && sel->as_table() != nullptr) {
     const toml::table& s = *sel->as_table();
     if (!read_color(&s, "background", t.selection_bg)) return std::nullopt;
     if (!read_color(&s, "text", t.selection_fg)) return std::nullopt;
   }
-  static const char* kNames[8] = {"black", "red", "green", "yellow",
-                                  "blue",  "magenta", "cyan", "white"};
+  static const char* kNames[8] = {"black", "red",     "green", "yellow",
+                                  "blue",  "magenta", "cyan",  "white"};
   for (const auto& [table_name, base] :
        std::array<std::pair<const char*, std::size_t>, 2>{{{"normal", 0}, {"bright", 8}}}) {
     const toml::node* node = c.get(table_name);
@@ -332,8 +330,9 @@ std::optional<Theme> base16_yaml(std::string_view yaml, std::string* error) {
     }
   }
   for (std::size_t i = 0; i < 16; ++i) {
-    if (!base[i]) return fail("missing base" + std::string(i < 10 ? "0" : "") +
-                              (i < 10 ? std::to_string(i) : std::string(1, static_cast<char>('a' + (i - 10)))));
+    if (!base[i])
+      return fail("missing base" + std::string(i < 10 ? "0" : "") +
+                  (i < 10 ? std::to_string(i) : std::string(1, static_cast<char>('a' + (i - 10)))));
   }
   Theme t = Theme::default_dark();
   t.name = scheme.empty() ? "base16" : scheme;
@@ -368,25 +367,40 @@ std::optional<Theme> omarchy(std::string_view colors_toml, std::string* error) {
     if (node == nullptr) return std::nullopt;
     const auto text = node->value<std::string>();
     if (!text) {
-      if (error != nullptr) *error = std::string("Omarchy colors.toml: ") + key + " must be a string";
+      if (error != nullptr)
+        *error = std::string("Omarchy colors.toml: ") + key + " must be a string";
       return std::nullopt;
     }
     const auto parsed = parse_color(*text);
     if (!parsed) {
-      if (error != nullptr) *error = std::string("Omarchy colors.toml: invalid color for ") + key +
-                                   ": " + *text;
+      if (error != nullptr)
+        *error = std::string("Omarchy colors.toml: invalid color for ") + key + ": " + *text;
       return std::nullopt;
     }
     return parsed;
   };
   // Parse every color up-front so malformed values always fail consistently.
-  const std::vector<const char*> keys = {
-      "background",       "foreground",       "bright_foreground", "dark_background",
-      "dark_foreground",  "lighter_background", "selection",       "accent",
-      "muted",            "red",              "green",             "yellow",
-      "blue",             "magenta",          "cyan",              "bright_red",
-      "bright_green",     "bright_yellow",    "bright_blue",        "bright_magenta",
-      "bright_cyan"};
+  const std::vector<const char*> keys = {"background",
+                                         "foreground",
+                                         "bright_foreground",
+                                         "dark_background",
+                                         "dark_foreground",
+                                         "lighter_background",
+                                         "selection",
+                                         "accent",
+                                         "muted",
+                                         "red",
+                                         "green",
+                                         "yellow",
+                                         "blue",
+                                         "magenta",
+                                         "cyan",
+                                         "bright_red",
+                                         "bright_green",
+                                         "bright_yellow",
+                                         "bright_blue",
+                                         "bright_magenta",
+                                         "bright_cyan"};
   std::map<std::string, vtcore::Rgb> colors;
   for (const char* key : keys) {
     const bool present = tbl.get(key) != nullptr;
@@ -425,8 +439,7 @@ std::optional<Theme> omarchy(std::string_view colors_toml, std::string* error) {
                pal(5, "magenta"),
                pal(6, "cyan"),
                t.fg,
-               get("muted").value_or(get("dark_foreground").value_or(
-                   fallback.palette[8])),
+               get("muted").value_or(get("dark_foreground").value_or(fallback.palette[8])),
                pal(9, "bright_red"),
                pal(10, "bright_green"),
                pal(11, "bright_yellow"),

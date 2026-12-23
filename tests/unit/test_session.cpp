@@ -87,12 +87,10 @@ struct Harness {
                        clipboard_selection = sel;
                        clipboard_text = text;
                      });
-    QObject::connect(&session, &Session::textCopied, [this](const QString& text) {
-      last_signal_text = text;
-    });
-    QObject::connect(&session, &Session::startFailed, [this](const QString& err) {
-      failure = err;
-    });
+    QObject::connect(&session, &Session::textCopied,
+                     [this](const QString& text) { last_signal_text = text; });
+    QObject::connect(&session, &Session::startFailed,
+                     [this](const QString& err) { failure = err; });
     QObject::connect(&session, &Session::snapshotReady, [this]() { ++snapshots; });
   }
 
@@ -326,18 +324,16 @@ TEST_CASE("Session: search scrollback, navigation, regex", "[session][search][in
 
   h.session.searchNext();
   REQUIRE(wait_until([&] { return h.search_current == 1; }));
-  REQUIRE(wait_until([&] {
-    return view_text(h.session.snapshot()).find("needle at 25") != std::string::npos;
-  }));
+  REQUIRE(wait_until(
+      [&] { return view_text(h.session.snapshot()).find("needle at 25") != std::string::npos; }));
   snap = h.session.snapshot();
   REQUIRE(snap->search_spans.size() == 1);
   REQUIRE(snap->search_spans[0].current);
 
   h.session.searchNext();  // wraps to first
   REQUIRE(wait_until([&] { return h.search_current == 0; }));
-  REQUIRE(wait_until([&] {
-    return view_text(h.session.snapshot()).find("needle at 05") != std::string::npos;
-  }));
+  REQUIRE(wait_until(
+      [&] { return view_text(h.session.snapshot()).find("needle at 05") != std::string::npos; }));
 
   h.session.searchPrevious();  // back to last
   REQUIRE(wait_until([&] { return h.search_current == 1; }));
@@ -429,17 +425,15 @@ TEST_CASE("Session: paste wrap respects bracketed paste mode", "[session][integr
   Harness h;
   const std::string script = "printf '\\033[?2004h'; read x; printf '\\033[?2004l'; exit 0";
   REQUIRE(h.start("/bin/sh", {"-c", script}, 5, 40));
-  REQUIRE(wait_until([&] {
-    return h.session.snapshot() && h.session.snapshot()->modes.bracketed_paste;
-  }));
+  REQUIRE(wait_until(
+      [&] { return h.session.snapshot() && h.session.snapshot()->modes.bracketed_paste; }));
   // Bracketed paste enabled -> payload is wrapped.
   REQUIRE(h.session.pastePayload("a\nb") == "\x1b[200~a\nb\x1b[201~");
   // Unwrap/disable: let `read x` finish, script prints the disable sequence.
   h.session.write("go\n");
   REQUIRE(wait_until([&] { return h.exited; }));
-  REQUIRE(wait_until([&] {
-    return h.session.snapshot() && !h.session.snapshot()->modes.bracketed_paste;
-  }));
+  REQUIRE(wait_until(
+      [&] { return h.session.snapshot() && !h.session.snapshot()->modes.bracketed_paste; }));
   REQUIRE(h.session.pastePayload("a\nb") == "a\nb");
 }
 
@@ -454,7 +448,6 @@ TEST_CASE("Session: paste writes payload to the pty", "[session][integration]") 
   REQUIRE(h.exit_code == 0);
   REQUIRE(wait_until([&] { return h.view_contains("PASTE_OK"); }));
 }
-
 
 TEST_CASE("Session: copyLastOutput uses OSC 133 C/D marks", "[session][shellint][integration]") {
   Harness h;
@@ -477,7 +470,6 @@ TEST_CASE("Session: copyLastOutput uses OSC 133 C/D marks", "[session][shellint]
   h.session.write("\n");
   REQUIRE(wait_until([&] { return h.exited; }));
 }
-
 
 TEST_CASE("Session: OSC 133 marks drive prompt gutters, separators and jumpToPrompt",
           "[session][shellint][integration]") {
@@ -521,9 +513,7 @@ TEST_CASE("Session: OSC 133 marks drive prompt gutters, separators and jumpToPro
   const std::uint64_t top1 = snap->first_view_line;
   const int offset1 = snap->scroll_offset;
   h.session.jumpToPrompt(-1);
-  REQUIRE(wait_until([&] {
-    return h.session.snapshot()->first_view_line < top1;
-  }));
+  REQUIRE(wait_until([&] { return h.session.snapshot()->first_view_line < top1; }));
   const int offset2 = h.session.snapshot()->scroll_offset;
   REQUIRE(offset2 > offset1);
 

@@ -1,4 +1,7 @@
-Checks: >-*
+Checks: >-
+  clang-diagnostic-*,
+  clang-analyzer-*,
+  performance-*,
   -bugprone-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions,

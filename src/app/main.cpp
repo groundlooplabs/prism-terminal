@@ -125,8 +125,9 @@ int main(int argc, char** argv) {
   };
   omarchy.setEnabled(omarchy_requested());
 
-  auto resolve_app_profile = [&](const prism::config::Config& cfg, std::string* error)
-      -> std::optional<prism::session::ResolvedProfile> {
+  auto resolve_app_profile =
+      [&](const prism::config::Config& cfg,
+          std::string* error) -> std::optional<prism::session::ResolvedProfile> {
     auto resolved = prism::session::resolve_profile(
         cfg, cli.has_profile ? cli.profile.toStdString() : std::string(), error);
     if (!resolved.has_value()) return std::nullopt;
@@ -171,8 +172,7 @@ int main(int argc, char** argv) {
     if (omarchy.isEnabled() && omarchy.theme().has_value()) return *omarchy.theme();
     auto resolved = resolve_app_profile(cfg, nullptr);
     const std::string theme_name = resolved ? resolved->theme : cfg.appearance.theme;
-    return prism::theme::find_theme(theme_name)
-        .value_or(prism::theme::Theme::default_dark());
+    return prism::theme::find_theme(theme_name).value_or(prism::theme::Theme::default_dark());
   };
   auto resolved_font_family = [&](const prism::config::Config& cfg,
                                   const prism::session::ResolvedProfile& resolved) {
@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
       return omarchy.fontFamily();
     }
     return QString::fromStdString(resolved.font_family.empty() ? cfg.appearance.font_family
-                                                                : resolved.font_family);
+                                                               : resolved.font_family);
   };
   auto apply_session_settings = [&](std::uint64_t serial) {
     const auto& cfg = config_store.config();
@@ -213,8 +213,7 @@ int main(int argc, char** argv) {
   }
 
   const QString state_path = prism::session::Workspace::defaultStatePath();
-  const bool explicit_session =
-      cli.has_profile || cli.has_working_directory || cli.has_command;
+  const bool explicit_session = cli.has_profile || cli.has_working_directory || cli.has_command;
   bool restored = false;
   if (!explicit_session && QFile::exists(state_path)) {
     restored = workspace.restoreFromFile(state_path) && workspace.tabCount() > 0;
@@ -230,19 +229,17 @@ int main(int argc, char** argv) {
     prism::app::Motion::instance().setConfigReduceMotion(cfg.appearance.reduce_motion);
     const auto resolved = apply_session_settings(theme_serial);
     controller.setTheme(resolve_current_theme(cfg));
-    const QString family =
-        resolved ? resolved_font_family(cfg, *resolved)
-                 : QString::fromStdString(cfg.appearance.font_family);
-    controller.setTerminalAppearance(family,
-                                     resolved ? resolved->font_size : cfg.appearance.font_size,
-                                     cfg.appearance.line_height, cfg.appearance.ligatures,
-                                     cfg.appearance.padding);
+    const QString family = resolved ? resolved_font_family(cfg, *resolved)
+                                    : QString::fromStdString(cfg.appearance.font_family);
+    controller.setTerminalAppearance(
+        family, resolved ? resolved->font_size : cfg.appearance.font_size,
+        cfg.appearance.line_height, cfg.appearance.ligatures, cfg.appearance.padding);
     controller.setWindowAppearance(cfg.appearance.opacity, cfg.appearance.blur);
     controller.setBackgroundOpacity(cfg.appearance.background_opacity);
     controller.setUiScale(cfg.appearance.ui_scale);
-    controller.setTerminalSettings(cfg.terminal.scrollback_lines, QString::fromStdString(cfg.terminal.cursor_shape),
-                                   cfg.terminal.cursor_blink, cfg.terminal.copy_on_select,
-                                   cfg.terminal.bell);
+    controller.setTerminalSettings(
+        cfg.terminal.scrollback_lines, QString::fromStdString(cfg.terminal.cursor_shape),
+        cfg.terminal.cursor_blink, cfg.terminal.copy_on_select, cfg.terminal.bell);
     controller.setConfirmMultilinePaste(cfg.terminal.confirm_multiline_paste);
     controller.setKeybindings(prism::config::build_keybindings(cfg));
   };
@@ -275,35 +272,34 @@ int main(int argc, char** argv) {
   if (!ipc_server.listen(QString(), &ipc_error)) {
     qWarning().noquote() << "Prism IPC:" << ipc_error;
   }
-  QObject::connect(&ipc_server, &IpcServer::messageReceived, &app,
-                   [&](const QString& raw_command) {
-                     QString command = raw_command.trimmed();
-                     if (command.isEmpty()) return;
-                     if (command == QLatin1String("new-tab")) command = QStringLiteral("tab.new");
-                     else if (command == QLatin1String("new-window")) command = QStringLiteral("window.new");
-                     else if (command == QLatin1String("toggle-settings")) command = QStringLiteral("settings.open");
-                     else if (command == QLatin1String("show")) {
-                       for (QQuickView* window : controller.windows()) {
-                         if (window == nullptr) continue;
-                         window->show();
-                         window->raise();
-                         window->requestActivate();
-                       }
-                       return;
-                     }
-                     bool known = false;
-                     for (const auto& info : prism::config::Keybindings::builtin_commands()) {
-                       if (command == QString::fromStdString(info.id)) {
-                         known = true;
-                         break;
-                       }
-                     }
-                     if (known) {
-                       controller.executeCommand(command);
-                     } else {
-                       qWarning().noquote() << "Prism IPC: unknown command" << command;
-                     }
-                   });
+  QObject::connect(&ipc_server, &IpcServer::messageReceived, &app, [&](const QString& raw_command) {
+    QString command = raw_command.trimmed();
+    if (command.isEmpty()) return;
+    if (command == QLatin1String("new-tab")) command = QStringLiteral("tab.new");
+    else if (command == QLatin1String("new-window")) command = QStringLiteral("window.new");
+    else if (command == QLatin1String("toggle-settings")) command = QStringLiteral("settings.open");
+    else if (command == QLatin1String("show")) {
+      for (QQuickView* window : controller.windows()) {
+        if (window == nullptr) continue;
+        window->show();
+        window->raise();
+        window->requestActivate();
+      }
+      return;
+    }
+    bool known = false;
+    for (const auto& info : prism::config::Keybindings::builtin_commands()) {
+      if (command == QString::fromStdString(info.id)) {
+        known = true;
+        break;
+      }
+    }
+    if (known) {
+      controller.executeCommand(command);
+    } else {
+      qWarning().noquote() << "Prism IPC: unknown command" << command;
+    }
+  });
 
   QObject::connect(&controller, &prism::app::AppController::quitRequested, &app,
                    &QCoreApplication::quit, Qt::QueuedConnection);

@@ -273,7 +273,7 @@ TEST_CASE("Keybindings: randomized bind/unbind keeps trie consistent", "[keybind
   Keybindings kb;
   const std::vector<std::string> sequences = {
       "Ctrl+A", "Ctrl+B", "Ctrl+K", "Ctrl+K Ctrl+T", "Ctrl+K Ctrl+W",
-      "Alt+X", "F1", "F2", "Ctrl+Alt+Left", "Ctrl+Alt+Right"};
+      "Alt+X",  "F1",     "F2",     "Ctrl+Alt+Left", "Ctrl+Alt+Right"};
   int counter = 0;
   for (int i = 0; i < 500; ++i) {
     const auto& seq_text = sequences[static_cast<std::size_t>((i * 7) % sequences.size())];
@@ -354,7 +354,7 @@ TEST_CASE("Fuzzy palette: matching, scoring and positions", "[palette]") {
 
 TEST_CASE("Fuzzy palette: filtering and ranking candidates", "[palette]") {
   const std::vector<std::string> candidates = {
-      "New tab", "Close tab", "Split pane right", "Split pane down",
+      "New tab",          "Close tab",     "Split pane right",    "Split pane down",
       "Toggle pane zoom", "Open settings", "Show command palette"};
   const auto all = fuzzy_filter("", candidates);
   REQUIRE(all.size() == candidates.size());

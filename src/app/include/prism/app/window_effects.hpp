@@ -28,7 +28,7 @@ QRegion roundedWindowRegion(const QSize& size, int radius);
 DecorationMode windowDecorationMode(const QWindow* window);
 /// Pure platform/flags variant of windowDecorationMode (used by tests).
 DecorationMode decorationModeFor(const QString& platform_name, bool frameless,
-                                  bool popup_or_tooltip);
+                                 bool popup_or_tooltip);
 QString decorationModeName(DecorationMode mode);
 /// Pure blur-hint backend selection: "disabled", "kwin-x11",
 /// "hyprland-rule", "kwin-wayland-rule" or "none".
@@ -52,8 +52,7 @@ class WindowEffects : public QObject {
   /// Find the WindowEffects attached to `window` or create one.
   static WindowEffects* ensure(QWindow* window);
 
-  void apply(qreal opacity, bool blur, int corner_radius = 10,
-             bool prefer_client_side = false);
+  void apply(qreal opacity, bool blur, int corner_radius = 10, bool prefer_client_side = false);
 
   qreal opacity() const { return opacity_; }
   bool blur() const { return blur_; }

@@ -24,9 +24,7 @@ namespace prism::app {
 
 namespace {
 
-QString env_text(const char* name) {
-  return QString::fromLocal8Bit(qgetenv(name)).trimmed();
-}
+QString env_text(const char* name) { return QString::fromLocal8Bit(qgetenv(name)).trimmed(); }
 
 struct ProcessResult {
   bool started = false;
@@ -53,8 +51,8 @@ ProcessResult run_capture(const QString& program, const QStringList& args, int t
 }
 
 QString fc_match_family(const QString& query) {
-  const auto r = run_capture(QStringLiteral("fc-match"), {query, QStringLiteral("-f"),
-                                                         QStringLiteral("%{family}")});
+  const auto r = run_capture(QStringLiteral("fc-match"),
+                             {query, QStringLiteral("-f"), QStringLiteral("%{family}")});
   if (!r.finished || r.exit_code != 0 || r.out.isEmpty()) return {};
   return r.out.section(QLatin1Char('\n'), 0, 0).section(QLatin1Char(','), 0, 0).trimmed();
 }
@@ -72,17 +70,20 @@ std::string shell_base(const std::string& path) {
 
 int DoctorReport::ok_count() const {
   int n = 0;
-  for (const auto& c : checks) if (c.status == CheckStatus::Ok) ++n;
+  for (const auto& c : checks)
+    if (c.status == CheckStatus::Ok) ++n;
   return n;
 }
 int DoctorReport::warn_count() const {
   int n = 0;
-  for (const auto& c : checks) if (c.status == CheckStatus::Warn) ++n;
+  for (const auto& c : checks)
+    if (c.status == CheckStatus::Warn) ++n;
   return n;
 }
 int DoctorReport::fail_count() const {
   int n = 0;
-  for (const auto& c : checks) if (c.status == CheckStatus::Fail) ++n;
+  for (const auto& c : checks)
+    if (c.status == CheckStatus::Fail) ++n;
   return n;
 }
 
@@ -95,12 +96,11 @@ DoctorReport run_doctor() {
     add(report, "fonts.monospace", CheckStatus::Fail,
         "fc-match monospace failed (fontconfig / fc-match not available?)");
   } else {
-    const auto file = run_capture(QStringLiteral("fc-match"),
-                                  {QStringLiteral("monospace"), QStringLiteral("-f"),
-                                   QStringLiteral("%{file}")});
+    const auto file =
+        run_capture(QStringLiteral("fc-match"),
+                    {QStringLiteral("monospace"), QStringLiteral("-f"), QStringLiteral("%{file}")});
     const bool file_exists = !file.out.isEmpty() && QFileInfo::exists(file.out);
-    add(report, "fonts.monospace",
-        file_exists ? CheckStatus::Ok : CheckStatus::Warn,
+    add(report, "fonts.monospace", file_exists ? CheckStatus::Ok : CheckStatus::Warn,
         "monospace -> " + mono.toStdString() +
             (file_exists ? " (" + file.out.toStdString() + ")"
                          : " (file path could not be verified)"));
@@ -159,8 +159,7 @@ DoctorReport run_doctor() {
       continue;
     }
     checked_integration.push_back(shell_base(shell));
-    const std::string name =
-        "integration." + shell_base(shell);
+    const std::string name = "integration." + shell_base(shell);
     if (!have_temp) {
       add(report, name.c_str(), CheckStatus::Fail, "cannot create temporary directory");
       continue;
@@ -175,8 +174,8 @@ DoctorReport run_doctor() {
     const prism::theme::Theme theme = prism::theme::Theme::default_dark();
     const auto prepared = prism::shellint::prepare_launch(profile, &theme, options);
     const bool script_ok = !prism::shellint::script_source(kind).empty();
-    const bool files_ok = prepared.integrated &&
-                          (!prepared.profile.args.empty() || !prepared.profile.env.empty());
+    const bool files_ok =
+        prepared.integrated && (!prepared.profile.args.empty() || !prepared.profile.env.empty());
     const bool theme_ok = !prepared.theme_file.empty() &&
                           QFileInfo::exists(QString::fromStdString(prepared.theme_file));
     if (prepared.integrated && script_ok && files_ok && theme_ok) {
@@ -208,14 +207,14 @@ DoctorReport run_doctor() {
       if (!errs.empty()) errs += "; ";
       errs += e;
     }
-    add(report, "config.valid", CheckStatus::Fail,
-        cfg_path.toStdString() + ": " + errs);
+    add(report, "config.valid", CheckStatus::Fail, cfg_path.toStdString() + ": " + errs);
   } else {
     add(report, "config.valid", CheckStatus::Ok,
         cfg_path.toStdString() + " (" + std::to_string(cfg->config.profiles.size()) +
             " profile(s)" +
-            (cfg->warnings.empty() ? "" : ", " + std::to_string(cfg->warnings.size()) +
-                                           std::string(" warning(s)")) +
+            (cfg->warnings.empty()
+                 ? ""
+                 : ", " + std::to_string(cfg->warnings.size()) + std::string(" warning(s)")) +
             ")");
   }
 
@@ -223,8 +222,8 @@ DoctorReport run_doctor() {
   const QString platform = env_text("QT_QPA_PLATFORM");
   const QString wayland = env_text("WAYLAND_DISPLAY");
   const QString display = env_text("DISPLAY");
-  const bool is_wayland = platform.startsWith(QStringLiteral("wayland")) ||
-                          (platform.isEmpty() && !wayland.isEmpty());
+  const bool is_wayland =
+      platform.startsWith(QStringLiteral("wayland")) || (platform.isEmpty() && !wayland.isEmpty());
   if (!platform.isEmpty() && !is_wayland && !platform.startsWith(QStringLiteral("xcb"))) {
     add(report, "display.session", CheckStatus::Ok,
         "headless/test platform QT_QPA_PLATFORM=" + platform.toStdString());
@@ -232,8 +231,7 @@ DoctorReport run_doctor() {
     add(report, "display.session", CheckStatus::Ok,
         "Wayland (WAYLAND_DISPLAY=" + wayland.toStdString() + ")");
   } else if (!display.isEmpty()) {
-    add(report, "display.session", CheckStatus::Ok,
-        "X11 (DISPLAY=" + display.toStdString() + ")");
+    add(report, "display.session", CheckStatus::Ok, "X11 (DISPLAY=" + display.toStdString() + ")");
   } else {
     add(report, "display.session", CheckStatus::Warn,
         "no Wayland/X11 display environment detected (set WAYLAND_DISPLAY/DISPLAY or "
@@ -246,7 +244,8 @@ DoctorReport run_doctor() {
         "XDG_RUNTIME_DIR is not set (shell runtime files fall back to /tmp/prism-<uid>)");
   } else {
     const QFileInfo rt(runtime);
-    const bool ok = rt.exists() && rt.isDir() && ::access(runtime.toLocal8Bit().constData(), W_OK) == 0;
+    const bool ok =
+        rt.exists() && rt.isDir() && ::access(runtime.toLocal8Bit().constData(), W_OK) == 0;
     add(report, "wayland.runtime-dir", ok ? CheckStatus::Ok : CheckStatus::Warn,
         runtime.toStdString() + (ok ? " (exists, writable)" : " (missing or not writable)"));
   }
@@ -268,19 +267,17 @@ DoctorReport run_doctor() {
 
   if (is_wayland && !wayland.isEmpty() && !runtime.isEmpty()) {
     const QString socket = runtime + QLatin1Char('/') + wayland;
-    add(report, "wayland.display-socket", QFileInfo::exists(socket) ? CheckStatus::Ok
-                                                                     : CheckStatus::Warn,
-        socket.toStdString() +
-            (QFileInfo::exists(socket) ? " (connected compositor socket present)"
-                                       : " (socket not found)"));
+    add(report, "wayland.display-socket",
+        QFileInfo::exists(socket) ? CheckStatus::Ok : CheckStatus::Warn,
+        socket.toStdString() + (QFileInfo::exists(socket) ? " (connected compositor socket present)"
+                                                          : " (socket not found)"));
   }
 
   // --------------------------------------------------------------- Omarchy
   const QString omarchy_file = OmarchyIntegration::locateThemeFile();
   add(report, "omarchy.theme", CheckStatus::Ok,
-      omarchy_file.isEmpty()
-          ? "Omarchy theme not found (optional integration disabled/unavailable)"
-          : "found " + omarchy_file.toStdString());
+      omarchy_file.isEmpty() ? "Omarchy theme not found (optional integration disabled/unavailable)"
+                             : "found " + omarchy_file.toStdString());
 
   return report;
 }

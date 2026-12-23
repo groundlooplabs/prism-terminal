@@ -127,16 +127,15 @@ TEST_CASE("Profiles: resolve defaults and explicit fields", "[profiles]") {
   REQUIRE(resolved->name == "work");
   REQUIRE(resolved->pty.shell == "/bin/bash");
   REQUIRE(resolved->pty.args == std::vector<std::string>{"--noprofile", "--norc"});
-  REQUIRE(resolved->pty.env ==
-          (std::vector<std::pair<std::string, std::string>>{{"EDITOR", "nvim"},
-                                                             {"PRISM_PROFILE_TEST", "1"}}));
+  REQUIRE(resolved->pty.env == (std::vector<std::pair<std::string, std::string>>{
+                                   {"EDITOR", "nvim"}, {"PRISM_PROFILE_TEST", "1"}}));
   REQUIRE(resolved->pty.cwd == tmp.path().toStdString());
   REQUIRE(resolved->pty.login_shell);
   REQUIRE(resolved->theme == "nord");
   REQUIRE(resolved->font_family == "Fira Code");
   REQUIRE(resolved->font_size == Approx(13.0));
   REQUIRE(resolved->line_height == Approx(1.2));
- REQUIRE_FALSE(resolved->ligatures);
+  REQUIRE_FALSE(resolved->ligatures);
 
   REQUIRE(profile_names(config) == std::vector<std::string>{"default", "work"});
   const auto def_again = resolve_profile(config, "default");
@@ -274,9 +273,7 @@ TEST_CASE("Profiles: resolved profile launches through Workspace end-to-end", "[
   workspace.newTab();
   Session* session = workspace.activeSession();
   REQUIRE(session != nullptr);
-  REQUIRE(wait_until([&] {
-    return snapshot_text(session).find("PROF:") != std::string::npos;
-  }));
+  REQUIRE(wait_until([&] { return snapshot_text(session).find("PROF:") != std::string::npos; }));
   const std::string text = snapshot_text(session);
   const std::string canonical = QFileInfo(work).canonicalFilePath().toStdString();
   INFO("terminal text:\n" << text);

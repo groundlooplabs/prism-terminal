@@ -49,10 +49,8 @@ std::pair<int, int> word_span(const LineLookup& line_at, std::uint64_t line, int
     if (!is_word_char(p)) break;
     start = prev;
   }
-  const int first_width = (row != nullptr && col < cols &&
-                           row->cells[static_cast<std::size_t>(col)].is_wide())
-                              ? 2
-                              : 1;
+  const int first_width =
+      (row != nullptr && col < cols && row->cells[static_cast<std::size_t>(col)].is_wide()) ? 2 : 1;
   int end = col + first_width;
   while (end < cols) {
     const char32_t p = cell_cp(row, end);

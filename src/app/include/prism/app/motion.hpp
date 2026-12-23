@@ -71,12 +71,12 @@ class Motion : public QObject {
   Q_INVOKABLE QVariantMap spring(const QString& token = QStringLiteral("gentle")) const;
   /// Analytic damped-spring value at `elapsed_ms` (seconds internally),
   /// moving from `from` to `to`; may overshoot 1.0 before settling.
-  Q_INVOKABLE double springValue(const QString& token, double elapsed_ms,
-                                 double from = 0.0, double to = 1.0) const;
+  Q_INVOKABLE double springValue(const QString& token, double elapsed_ms, double from = 0.0,
+                                 double to = 1.0) const;
   /// Spring value evaluated at the current (injectable) clock relative to
   /// `start_ms`.
-  Q_INVOKABLE double springProgress(const QString& token, qint64 start_ms,
-                                    double from = 0.0, double to = 1.0) const;
+  Q_INVOKABLE double springProgress(const QString& token, qint64 start_ms, double from = 0.0,
+                                    double to = 1.0) const;
 
   // ------------------------------------------------------------- clock / progress
   /// Monotonic milliseconds; injectable for deterministic tests.

@@ -24,6 +24,7 @@
 
 #include "prism/render/terminal_view.hpp"
 #include "prism/session/session.hpp"
+#include "grab_image.hpp"
 
 using namespace prism::render;
 using namespace prism::session;
@@ -114,16 +115,14 @@ struct ViewFixture {
       exited = true;
       exited_code = code;
     });
-    QObject::connect(&session, &Session::textCopied, [this](const QString& text) {
-      last_copied = text;
-    });
+    QObject::connect(&session, &Session::textCopied,
+                     [this](const QString& text) { last_copied = text; });
     QObject::connect(&session, &Session::searchResultsChanged, [this](int total, int cur) {
       search_total = total;
       search_current = cur;
     });
-    QObject::connect(tv, &TerminalView::multiLinePasteRequested, [this](const QString& text) {
-      paste_requests << text;
-    });
+    QObject::connect(tv, &TerminalView::multiLinePasteRequested,
+                     [this](const QString& text) { paste_requests << text; });
   }
 
   void start(const std::string& script, int r = -1, int c = -1) {
@@ -150,7 +149,7 @@ struct ViewFixture {
 
   QImage grab() {
     QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-    QImage img = view.grabWindow();
+    QImage img = prism::test::grab_window(view);
     QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
     return img;
   }
@@ -203,8 +202,7 @@ void send_mouse(TerminalView* tv, QEvent::Type type, const QPointF& pos, Qt::Mou
 
 }  // namespace
 
-TEST_CASE("TerminalView: renders text, colors, bold background and block cursor",
-          "[ui][render]") {
+TEST_CASE("TerminalView: renders text, colors, bold background and block cursor", "[ui][render]") {
   ViewFixture f(4, 20);
   const std::string script =
       "printf 'Hello\\n';"
@@ -214,7 +212,10 @@ TEST_CASE("TerminalView: renders text, colors, bold background and block cursor"
       "read x";
   f.start(script);
   REQUIRE(wait_until([&] { return f.text_contains("Bold"); }));
-  REQUIRE(wait_until([&] { return f.session.snapshot()->cursor_shape == prism::vtcore::CursorShape::Block && !f.session.snapshot()->cursor_blink; }));
+  REQUIRE(wait_until([&] {
+    return f.session.snapshot()->cursor_shape == prism::vtcore::CursorShape::Block &&
+           !f.session.snapshot()->cursor_blink;
+  }));
   REQUIRE(snapshot_row_text(f.session.snapshot(), 0) == "Hello");
   REQUIRE(snapshot_row_text(f.session.snapshot(), 1) == "Red");
   REQUIRE(snapshot_row_text(f.session.snapshot(), 2) == "Bold");
@@ -227,42 +228,40 @@ TEST_CASE("TerminalView: renders text, colors, bold background and block cursor"
 
   // Background at an untouched cell (bottom-right) matches the background color.
   const QRect bg_rect = f.cell_rect(3, 19);
-  REQUIRE(image_contains(img, bg_rect.left() + 2, bg_rect.top() + 2, bg_rect.right() - 2,
-                         bg_rect.bottom() - 2, [&](const QColor& c) {
-                           return c.red() < 40 && c.green() < 40 && c.blue() < 40;
-                         }));
+  REQUIRE(image_contains(
+      img, bg_rect.left() + 2, bg_rect.top() + 2, bg_rect.right() - 2, bg_rect.bottom() - 2,
+      [&](const QColor& c) { return c.red() < 40 && c.green() < 40 && c.blue() < 40; }));
 
   // 'H' cell contains light glyph pixels.
   const QRect h_rect = f.cell_rect(0, 0);
-  REQUIRE(image_contains(img, h_rect.left(), h_rect.top(), h_rect.right(), h_rect.bottom(),
-                         [](const QColor& c) {
-                           return c.red() > 180 && c.green() > 180 && c.blue() > 180;
-                         }));
+  REQUIRE(image_contains(
+      img, h_rect.left(), h_rect.top(), h_rect.right(), h_rect.bottom(),
+      [](const QColor& c) { return c.red() > 180 && c.green() > 180 && c.blue() > 180; }));
 
   // SGR 31 red cells contain reddish glyph pixels.
   const QRect r_rect = f.cell_rect(1, 0);
-  REQUIRE(image_contains(img, r_rect.left(), r_rect.top(), r_rect.right(), r_rect.bottom(),
-                         [](const QColor& c) { return c.red() > 140 && c.red() > c.green() + 60; }));
+  REQUIRE(
+      image_contains(img, r_rect.left(), r_rect.top(), r_rect.right(), r_rect.bottom(),
+                     [](const QColor& c) { return c.red() > 140 && c.red() > c.green() + 60; }));
 
   // Bold on blue background: the cell background is blue-ish.
   const QRect b_rect = f.cell_rect(2, 0);
-  REQUIRE(image_contains(img, b_rect.left() + 2, b_rect.top() + 2, b_rect.right() - 2,
-                         b_rect.bottom() - 2, [](const QColor& c) {
-                           return c.blue() > 140 && c.blue() > c.red() + 40;
-                         }));
+  REQUIRE(image_contains(
+      img, b_rect.left() + 2, b_rect.top() + 2, b_rect.right() - 2, b_rect.bottom() - 2,
+      [](const QColor& c) { return c.blue() > 140 && c.blue() > c.red() + 40; }));
 
   // Block cursor at row 3, col 0 (after the final newline) is green.
   const QRect cur_rect = f.cell_rect(3, 0);
-  REQUIRE(image_contains(img, cur_rect.left() + 2, cur_rect.top() + 2, cur_rect.right() - 2,
-                         cur_rect.bottom() - 2, [](const QColor& c) {
-                           return c.green() > 180 && c.red() < 80 && c.blue() < 80;
-                         }));
+  REQUIRE(image_contains(
+      img, cur_rect.left() + 2, cur_rect.top() + 2, cur_rect.right() - 2, cur_rect.bottom() - 2,
+      [](const QColor& c) { return c.green() > 180 && c.red() < 80 && c.blue() < 80; }));
 
   f.session.write("exit\n");
   REQUIRE(wait_until([&] { return f.exited; }));
 }
 
-TEST_CASE("TerminalView: selection highlight and copy, search highlight", "[ui][render][selection]") {
+TEST_CASE("TerminalView: selection highlight and copy, search highlight",
+          "[ui][render][selection]") {
   ViewFixture f(5, 24);
   const std::string script =
       "printf 'Hello world\\n';"
@@ -282,14 +281,12 @@ TEST_CASE("TerminalView: selection highlight and copy, search highlight", "[ui][
   QImage sel_img = f.grab();
   const QRect blank_cell = f.cell_rect(0, 5);
   REQUIRE(image_contains(sel_img, blank_cell.left() + 2, blank_cell.top() + 2,
-                         blank_cell.right() - 2, blank_cell.bottom() - 2,
-                         [](const QColor& c) {
+                         blank_cell.right() - 2, blank_cell.bottom() - 2, [](const QColor& c) {
                            return c.red() > 220 && c.green() < 40 && c.blue() < 40;
                          }));
   // The same cell was background-colored before selection.
-  REQUIRE(image_contains(base, blank_cell.left() + 2, blank_cell.top() + 2,
-                         blank_cell.right() - 2, blank_cell.bottom() - 2,
-                         [](const QColor& c) {
+  REQUIRE(image_contains(base, blank_cell.left() + 2, blank_cell.top() + 2, blank_cell.right() - 2,
+                         blank_cell.bottom() - 2, [](const QColor& c) {
                            return c.red() < 40 && c.green() < 40 && c.blue() < 40;
                          }));
   // Copy the selection -> "Hello".
@@ -302,8 +299,7 @@ TEST_CASE("TerminalView: selection highlight and copy, search highlight", "[ui][
   REQUIRE(wait_until([&] { return f.session.snapshot()->selection.empty(); }));
   QImage cleared = f.grab();
   REQUIRE(image_contains(cleared, blank_cell.left() + 2, blank_cell.top() + 2,
-                         blank_cell.right() - 2, blank_cell.bottom() - 2,
-                         [](const QColor& c) {
+                         blank_cell.right() - 2, blank_cell.bottom() - 2, [](const QColor& c) {
                            return c.red() < 40 && c.green() < 40 && c.blue() < 40;
                          }));
 
@@ -315,10 +311,9 @@ TEST_CASE("TerminalView: selection highlight and copy, search highlight", "[ui][
   // Cell (1,0) 'n' sits on the current-match highlight: look for orange-ish
   // background pixels (highlight is drawn behind the glyph).
   const QRect n_rect = f.cell_rect(1, 0);
-  REQUIRE(image_contains(search_img, n_rect.left() + 3, n_rect.top() + 3, n_rect.right() - 3,
-                         n_rect.bottom() - 3, [](const QColor& c) {
-                           return c.red() > 90 && c.green() > 40 && c.blue() < 50;
-                         }));
+  REQUIRE(image_contains(
+      search_img, n_rect.left() + 3, n_rect.top() + 3, n_rect.right() - 3, n_rect.bottom() - 3,
+      [](const QColor& c) { return c.red() > 90 && c.green() > 40 && c.blue() < 50; }));
 
   f.tv->searchNext();
   REQUIRE(wait_until([&] { return f.search_current == 1; }));
@@ -330,7 +325,8 @@ TEST_CASE("TerminalView: selection highlight and copy, search highlight", "[ui][
 
 TEST_CASE("TerminalView: keyboard input, application cursor keys, IME", "[ui][input]") {
   ViewFixture f(4, 24);
-  const std::string script = "read line; printf 'GOT:%s\\n' \"$line\"; read line2; printf 'GOT2:%s\\n' \"$line2\"; read z";
+  const std::string script =
+      "read line; printf 'GOT:%s\\n' \"$line\"; read line2; printf 'GOT2:%s\\n' \"$line2\"; read z";
   f.start(script);
   REQUIRE(wait_until([&] { return f.session.snapshot() != nullptr; }));
 
@@ -366,9 +362,8 @@ TEST_CASE("TerminalView: application cursor keys mode affects key encoding", "[u
   // Enable DECCKM, then run `cat -v` so we can see what the pty receives.
   const std::string script = "printf '\\033[?1h'; cat -v";
   f.start(script);
-  REQUIRE(wait_until([&] {
-    return f.session.snapshot() && f.session.snapshot()->modes.application_cursor_keys;
-  }));
+  REQUIRE(wait_until(
+      [&] { return f.session.snapshot() && f.session.snapshot()->modes.application_cursor_keys; }));
   // A plain letter must not be eaten by cat -v's echo: just send Up key.
   send_key(f.tv, Qt::Key_Up, Qt::NoModifier);
   REQUIRE(wait_until([&] { return f.text_contains("^[OA"); }));
@@ -384,7 +379,8 @@ TEST_CASE("TerminalView: clipboard paste, multi-line confirmation, primary selec
           "[ui][clipboard]") {
   ViewFixture f(5, 30);
   const std::string script =
-      "read a; printf 'A:%s\\n' \"$a\"; read b; printf 'B:%s\\n' \"$b\"; read c; printf 'C:%s\\n' \"$c\"";
+      "read a; printf 'A:%s\\n' \"$a\"; read b; printf 'B:%s\\n' \"$b\"; read c; printf 'C:%s\\n' "
+      "\"$c\"";
   f.start(script);
   REQUIRE(wait_until([&] { return f.session.snapshot() != nullptr; }));
 
@@ -447,7 +443,7 @@ TEST_CASE("TerminalView: mouse drag selection and copy", "[ui][mouse][selection]
   REQUIRE(wait_until([&] { return f.session.snapshot()->selection.empty(); }));
 
   // Double-click selects the word under the cursor.
-  const QPointF word_pos = f.cell_center(0, 8);  // inside "world"
+  const QPointF word_pos = f.cell_center(0, 8);             // inside "world"
   f.session.setSelection(SelectionMode::Char, 0, 0, 0, 0);  // reset click timer state
   f.tv->selectWordAt(0, 8);
   REQUIRE(wait_until([&] { return !f.session.snapshot()->selection.empty(); }));
@@ -492,8 +488,7 @@ TEST_CASE("TerminalView: copy-on-select copies when the drag completes", "[ui][m
   REQUIRE(wait_until([&] { return f.exited; }));
 }
 
-TEST_CASE("TerminalView: glyphs first appearing after the first frame render",
-          "[ui][render]") {
+TEST_CASE("TerminalView: glyphs first appearing after the first frame render", "[ui][render]") {
   // Regression: the tinted atlas texture was only re-uploaded when its
   // generation changed (atlas clear), so glyphs/colors first tinted after
   // the initial upload (e.g. typed text in the default foreground) never
@@ -626,23 +621,21 @@ TEST_CASE("TerminalView: cursor shapes underline and bar", "[ui][render]") {
   QImage img = f.grab();
   const QRect cell = f.cell_rect(0, 0);
   // Underline cursor: green pixels near the bottom of the cell.
-  REQUIRE(image_contains(img, cell.left(), cell.bottom() - 5, cell.right(), cell.bottom(),
-                         [](const QColor& c) {
-                           return c.green() > 180 && c.red() < 80 && c.blue() < 80;
-                         }));
+  REQUIRE(image_contains(
+      img, cell.left(), cell.bottom() - 5, cell.right(), cell.bottom(),
+      [](const QColor& c) { return c.green() > 180 && c.red() < 80 && c.blue() < 80; }));
   // Top of the cell stays background (not green).
-  REQUIRE_FALSE(image_contains(img, cell.left() + 2, cell.top() + 2, cell.right() - 2,
-                               cell.top() + 4, [](const QColor& c) {
-                                 return c.green() > 150 && c.red() < 80 && c.blue() < 80;
-                               }));
+  REQUIRE_FALSE(image_contains(
+      img, cell.left() + 2, cell.top() + 2, cell.right() - 2, cell.top() + 4,
+      [](const QColor& c) { return c.green() > 150 && c.red() < 80 && c.blue() < 80; }));
   f.session.write("exit\n");
   REQUIRE(wait_until([&] { return f.exited; }));
 }
 
-
 TEST_CASE("TerminalView: URL hover emits linkHovered", "[ui][hover]") {
   ViewFixture f(4, 40);
-  const std::string script = "printf 'see https://example.com/x here\\n'; printf '\\033[2 q'; read x";
+  const std::string script =
+      "printf 'see https://example.com/x here\\n'; printf '\\033[2 q'; read x";
   f.start(script);
   REQUIRE(wait_until([&] { return f.text_contains("https://example.com/x"); }));
   QStringList links;
@@ -675,8 +668,8 @@ TEST_CASE("TerminalView: Ctrl+click opens links", "[ui][mouse][links]") {
       "printf '\\033[?1000h\\033[?1006h'; read x";
   f.start(script);
   REQUIRE(wait_until([&] {
-    return f.text_contains("end") && f.session.snapshot()->modes.mouse_reporting ==
-                                         prism::vtcore::MouseReporting::Normal;
+    return f.text_contains("end") &&
+           f.session.snapshot()->modes.mouse_reporting == prism::vtcore::MouseReporting::Normal;
   }));
   const auto click = [&](int row, int col, Qt::KeyboardModifiers mods) {
     opened.urls.clear();
@@ -711,7 +704,6 @@ TEST_CASE("TerminalView: copyLastOutput from OSC 133 marks", "[ui][shellint]") {
   REQUIRE(wait_until([&] { return f.exited; }));
 }
 
-
 TEST_CASE("TerminalView: prompt-mark exit gutter renders", "[ui][render][shellint]") {
   ViewFixture g(6, 26);
   const std::string emit_script =
@@ -733,8 +725,8 @@ TEST_CASE("TerminalView: prompt-mark exit gutter renders", "[ui][render][shellin
   g.tv->update();
   QImage img = g.grab();
   REQUIRE(!img.isNull());
-  INFO("gutters=" << g.session.snapshot()->prompt_gutters.size()
-                  << " cw=" << g.tv->cellWidth() << " ch=" << g.tv->cellHeight());
+  INFO("gutters=" << g.session.snapshot()->prompt_gutters.size() << " cw=" << g.tv->cellWidth()
+                  << " ch=" << g.tv->cellHeight());
   for (const auto& sp : g.session.snapshot()->prompt_gutters) {
     INFO("gutter rows " << sp.start_row << ".." << sp.end_row << " exit=" << sp.exit_code);
   }

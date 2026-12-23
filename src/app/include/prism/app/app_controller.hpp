@@ -58,7 +58,8 @@ class AppController : public QObject {
   Q_PROPERTY(qreal terminalLineHeight READ terminalLineHeight NOTIFY appearanceChanged)
   Q_PROPERTY(bool terminalLigatures READ terminalLigatures NOTIFY appearanceChanged)
   Q_PROPERTY(qreal terminalPadding READ terminalPadding NOTIFY appearanceChanged)
-  Q_PROPERTY(int terminalScrollbackLines READ terminalScrollbackLines NOTIFY terminalSettingsChanged)
+  Q_PROPERTY(
+      int terminalScrollbackLines READ terminalScrollbackLines NOTIFY terminalSettingsChanged)
   Q_PROPERTY(QString terminalCursorShape READ terminalCursorShape NOTIFY terminalSettingsChanged)
   Q_PROPERTY(bool terminalCursorBlink READ terminalCursorBlink NOTIFY terminalSettingsChanged)
   Q_PROPERTY(bool terminalCopyOnSelect READ terminalCopyOnSelect NOTIFY terminalSettingsChanged)

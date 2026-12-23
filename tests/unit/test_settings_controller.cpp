@@ -145,8 +145,8 @@ TEST_CASE("SettingsController: profile editor operations", "[settings]") {
   const auto& p = store.config().profiles[1];
   REQUIRE(p.shell == "/bin/bash");
   REQUIRE(p.args == (std::vector<std::string>{"-l", "-i"}));
-  REQUIRE(p.env == (std::vector<std::pair<std::string, std::string>>{{"A", "1"},
-                                                                     {"B", "two words"}}));
+  REQUIRE(p.env ==
+          (std::vector<std::pair<std::string, std::string>>{{"A", "1"}, {"B", "two words"}}));
   REQUIRE(p.cwd == tmp.path().toStdString());
   REQUIRE(p.login_shell);
   REQUIRE(p.theme == "nord");
@@ -271,8 +271,7 @@ TEST_CASE("SettingsController: raw TOML editor validates, warns and reloads", "[
   // Invalid TOML / invalid values are rejected; configuration unchanged.
   REQUIRE_FALSE(sc.applyRawToml(QStringLiteral("this = [broken")));
   REQUIRE_FALSE(sc.lastError().isEmpty());
-  REQUIRE_FALSE(sc.applyRawToml(QStringLiteral(
-      "[appearance]\nfont_size = 999\n")));
+  REQUIRE_FALSE(sc.applyRawToml(QStringLiteral("[appearance]\nfont_size = 999\n")));
   REQUIRE_FALSE(sc.lastError().isEmpty());
   REQUIRE(store.config().appearance.font_size == Approx(17.0));
   REQUIRE(sc.rawToml().contains(QStringLiteral("font_size = 17.0")));
@@ -337,7 +336,8 @@ TEST_CASE("SettingsController: theme editor fields, export and save", "[settings
   // Save to custom themes directory.
   REQUIRE(sc.saveTheme(fields));
   REQUIRE(sc.lastError().isEmpty());
-  const QString theme_file = QString::fromStdString(prism::theme::custom_themes_dir()) + "/my-custom.toml";
+  const QString theme_file =
+      QString::fromStdString(prism::theme::custom_themes_dir()) + "/my-custom.toml";
   REQUIRE(QFile::exists(theme_file));
   const auto loaded = prism::theme::find_theme("my-custom");
   REQUIRE(loaded.has_value());
@@ -362,7 +362,8 @@ TEST_CASE("SettingsController: theme editor fields, export and save", "[settings
   REQUIRE_FALSE(sc.themeFields("does-not-exist").value("name").toString().isEmpty());
 }
 
-TEST_CASE("SettingsController: custom themes override bundled themes by name", "[settings][theme]") {
+TEST_CASE("SettingsController: custom themes override bundled themes by name",
+          "[settings][theme]") {
   QTemporaryDir tmp;
   REQUIRE(tmp.isValid());
   EnvGuard xdg("XDG_CONFIG_HOME", (tmp.path() + "/config").toUtf8());

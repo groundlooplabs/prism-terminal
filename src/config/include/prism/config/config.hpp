@@ -61,9 +61,9 @@ struct ProfileConfig {
   std::vector<std::pair<std::string, std::string>> env;
   std::string cwd;
   bool login_shell = false;
-  std::string theme;       ///< per-profile theme override (empty = global)
-  std::string font_family; ///< per-profile font override (empty = global)
-  double font_size = 0.0;  ///< 0 = use global
+  std::string theme;        ///< per-profile theme override (empty = global)
+  std::string font_family;  ///< per-profile font override (empty = global)
+  double font_size = 0.0;   ///< 0 = use global
 };
 
 struct OmarchyConfig {
@@ -88,14 +88,13 @@ struct Config {
   /// Flat schema key access (used by the settings GUI and TOML validation),
   /// e.g. "appearance.font_size", "terminal.scrollback_lines".
   std::optional<std::string> get_flat(const std::string& key) const;
-  bool set_flat(const std::string& key, const std::string& value,
-                std::string* error = nullptr);
+  bool set_flat(const std::string& key, const std::string& value, std::string* error = nullptr);
 };
 
 struct SchemaEntry {
-  std::string key;          ///< "appearance.theme"
-  std::string type;         ///< "bool" | "int" | "double" | "enum" | "string"
-  std::string category;     ///< "Appearance" | "Terminal" | "Shell"
+  std::string key;       ///< "appearance.theme"
+  std::string type;      ///< "bool" | "int" | "double" | "enum" | "string"
+  std::string category;  ///< "Appearance" | "Terminal" | "Shell"
   std::string description;
   std::string default_value;
   double min = 0.0;
@@ -153,7 +152,7 @@ class ConfigStore : public QObject {
   bool loadText(const std::string& toml, const QString& fake_path = QString());
   /// Save `config` atomically to `path` and make it current.
   bool saveFile(const QString& path, const Config& config);
-  bool save();  ///< save current config to path()
+  bool save();    ///< save current config to path()
   bool reload();  ///< re-read path() from disk now
 
   const Config& config() const { return config_; }

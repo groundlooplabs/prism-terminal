@@ -56,9 +56,8 @@ struct Harness {
         // Exit handler not yet called but fd closed: should not happen; bail.
         break;
       }
-      const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
-                            deadline - Clock::now())
-                            .count();
+      const auto left =
+          std::chrono::duration_cast<std::chrono::milliseconds>(deadline - Clock::now()).count();
       if (left <= 0) return false;
       pollfd pfd{};
       pfd.fd = fd;
@@ -123,8 +122,7 @@ TEST_CASE("pty: custom TERM and COLORTERM default", "[pty][integration]") {
   // COLORTERM comes from the parent environment if set, otherwise truecolor.
   const char* parent_colorterm = std::getenv("COLORTERM");
   const std::string expected_colorterm =
-      (parent_colorterm != nullptr && parent_colorterm[0] != '\0') ? parent_colorterm
-                                                                    : "truecolor";
+      (parent_colorterm != nullptr && parent_colorterm[0] != '\0') ? parent_colorterm : "truecolor";
   REQUIRE(h.out == "prism-test|" + expected_colorterm);
 }
 

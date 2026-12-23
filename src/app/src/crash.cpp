@@ -63,14 +63,13 @@ void crash_handler(int sig, siginfo_t* info, void* /*ucontext*/) {
   const long long addr = static_cast<long long>(
       reinterpret_cast<unsigned long>(info != nullptr ? info->si_addr : nullptr));
   const std::time_t now = std::time(nullptr);
-  const int n = std::snprintf(
-      header, sizeof(header),
-      "\nPrism crashed: signal %d (%s) pid %d addr 0x%llx time %lld\n", sig,
-      signal_name(sig), pid, addr, static_cast<long long>(now));
+  const int n = std::snprintf(header, sizeof(header),
+                              "\nPrism crashed: signal %d (%s) pid %d addr 0x%llx time %lld\n", sig,
+                              signal_name(sig), pid, addr, static_cast<long long>(now));
   const std::size_t header_len =
-      n > 0 ? static_cast<std::size_t>(n < static_cast<int>(sizeof(header)) ? n
-                                                                            : sizeof(header) - 1)
-            : 0;
+      n > 0
+          ? static_cast<std::size_t>(n < static_cast<int>(sizeof(header)) ? n : sizeof(header) - 1)
+          : 0;
 
   // Both stderr and the crash log get the header + backtrace.
   write_all(2, header, header_len);
@@ -121,7 +120,7 @@ void install_crash_handler(const QString& log_path) {
     std::memcpy(g_log_path, bytes.constData(), static_cast<std::size_t>(bytes.size()));
   }
 
-  struct sigaction sa {};
+  struct sigaction sa{};
   sa.sa_sigaction = crash_handler;
   sa.sa_flags = SA_SIGINFO | SA_RESETHAND | SA_NODEFER;
   sigemptyset(&sa.sa_mask);

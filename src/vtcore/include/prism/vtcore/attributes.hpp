@@ -30,10 +30,10 @@ struct Attributes {
     kBold = 1u << 0,
     kDim = 1u << 1,
     kItalic = 1u << 2,
-    kBlink = 1u << 3,      ///< Slow blink (SGR 5)
-    kRapidBlink = 1u << 4, ///< Rapid blink (SGR 6)
-    kReverse = 1u << 5,    ///< SGR 7
-    kHidden = 1u << 6,     ///< SGR 8 (invisible)
+    kBlink = 1u << 3,       ///< Slow blink (SGR 5)
+    kRapidBlink = 1u << 4,  ///< Rapid blink (SGR 6)
+    kReverse = 1u << 5,     ///< SGR 7
+    kHidden = 1u << 6,      ///< SGR 8 (invisible)
     kStrikethrough = 1u << 7,
     kOverline = 1u << 8,
   };

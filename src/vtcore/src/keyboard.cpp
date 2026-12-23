@@ -40,18 +40,20 @@ std::string encode_key(const KeyInput& in, const Modes& modes) {
   };
 
   switch (in.key) {
-    case Key::None:
-      return {};
+    case Key::None: return {};
 
     case Key::Char: {
       if (in.codepoint == 0) return {};
       if (in.ctrl) {
         // Legacy C0 mapping: Ctrl+A..Z -> 0x01..0x1A, and friends.
         int mapped = -1;
-        if (in.codepoint >= 'a' && in.codepoint <= 'z') mapped = static_cast<int>(in.codepoint - 'a') + 1;
-        else if (in.codepoint >= 'A' && in.codepoint <= 'Z') mapped = static_cast<int>(in.codepoint - 'A') + 1;
+        if (in.codepoint >= 'a' && in.codepoint <= 'z')
+          mapped = static_cast<int>(in.codepoint - 'a') + 1;
+        else if (in.codepoint >= 'A' && in.codepoint <= 'Z')
+          mapped = static_cast<int>(in.codepoint - 'A') + 1;
         else if (in.codepoint == '@' || in.codepoint == ' ') mapped = 0;
-        else if (in.codepoint >= '[' && in.codepoint <= '_') mapped = static_cast<int>(in.codepoint - '[') + 27;
+        else if (in.codepoint >= '[' && in.codepoint <= '_')
+          mapped = static_cast<int>(in.codepoint - '[') + 27;
         else if (in.codepoint == '?') mapped = 127;
         if (mapped >= 0) {
           std::string out;
@@ -70,8 +72,7 @@ std::string encode_key(const KeyInput& in, const Modes& modes) {
       return out;
     }
 
-    case Key::Enter:
-      return in.alt ? std::string("\x1b\r") : std::string("\r");
+    case Key::Enter: return in.alt ? std::string("\x1b\r") : std::string("\r");
 
     case Key::Tab:
       if (in.shift) return "\x1b[Z";
@@ -84,17 +85,12 @@ std::string encode_key(const KeyInput& in, const Modes& modes) {
       if (in.ctrl) return "\x17";
       return in.alt ? std::string("\x1b\x7f") : std::string("\x7f");
 
-    case Key::Escape:
-      return "\x1b";
+    case Key::Escape: return "\x1b";
 
-    case Key::Up:
-      return cursor_key('A');
-    case Key::Down:
-      return cursor_key('B');
-    case Key::Right:
-      return cursor_key('C');
-    case Key::Left:
-      return cursor_key('D');
+    case Key::Up: return cursor_key('A');
+    case Key::Down: return cursor_key('B');
+    case Key::Right: return cursor_key('C');
+    case Key::Left: return cursor_key('D');
     case Key::Home:
       if (mod > 1) return csi_mod(mod, 'H');
       return modes.application_cursor_keys ? "\x1bOH" : "\x1b[H";
@@ -106,7 +102,8 @@ std::string encode_key(const KeyInput& in, const Modes& modes) {
     case Key::F2:
     case Key::F3:
     case Key::F4: {
-      const char final = static_cast<char>('P' + (static_cast<int>(in.key) - static_cast<int>(Key::F1)));
+      const char final =
+          static_cast<char>('P' + (static_cast<int>(in.key) - static_cast<int>(Key::F1)));
       if (mod > 1) return csi_mod(mod, final);
       std::string out = "\x1bO";
       out.push_back(final);

@@ -35,8 +35,7 @@ TEST_CASE("fuzz harness: random byte streams do not crash or violate invariants"
     const bool ascii_fuzz = (iter % 2) == 0;
     for (int i = 0; i < len; ++i) {
       if (ascii_fuzz && (rng() % 3) != 0) {
-        static const char alphabet[] =
-            "abc \x1b[;:?0123456789mHJKhlABCDersu\x07\x1b\\]5240138Pq";
+        static const char alphabet[] = "abc \x1b[;:?0123456789mHJKhlABCDersu\x07\x1b\\]5240138Pq";
         buf[static_cast<std::size_t>(i)] =
             static_cast<std::uint8_t>(alphabet[rng() % (sizeof(alphabet) - 1)]);
       } else {

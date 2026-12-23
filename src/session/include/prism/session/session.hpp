@@ -126,8 +126,7 @@ class Session : public QObject {
   Q_INVOKABLE void copyLastOutput();
 
   // ----------------------------------------------------------------- search
-  Q_INVOKABLE void search(const QString& pattern, bool regex = false,
-                          bool case_sensitive = false);
+  Q_INVOKABLE void search(const QString& pattern, bool regex = false, bool case_sensitive = false);
   Q_INVOKABLE void searchNext();
   Q_INVOKABLE void searchPrevious();
   Q_INVOKABLE void clearSearch();
@@ -136,7 +135,10 @@ class Session : public QObject {
   Q_INVOKABLE void jumpToPrompt(int direction);
 
   // ------------------------------------------------------------- OSC 52 etc
-  void setOsc52Policy(Osc52Policy policy) { osc52_policy_ = policy; queueOsc52Policy(); }
+  void setOsc52Policy(Osc52Policy policy) {
+    osc52_policy_ = policy;
+    queueOsc52Policy();
+  }
   Osc52Policy osc52Policy() const { return osc52_policy_; }
 
   /// Last text copied via copySelection()/OSC 52 write (for tests and UI).
