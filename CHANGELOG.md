@@ -6,6 +6,12 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.0]
+
+### Added — packages
+- Release packages for Debian 13, Ubuntu 26.04, Fedora, openSUSE Tumbleweed and
+  Arch, built and install-tested by `.github/workflows/packages.yml`.
+
 ### Fixed — opening links
 - Ctrl+click now opens links in the default browser; previously links were
   only detected on hover. It also works while an application has mouse
@@ -19,8 +25,6 @@ All notable changes to Prism are documented here. Format follows
 - Sessions with split panes are restored again under locales such as `ro_RO`
   or `de_DE`: split ratios were saved with a decimal comma (invalid JSON).
 - iTerm2 theme import reads color components correctly in those locales.
-
-## [0.8.0]
 
 ### Added — UI scale and tab bar
 - New `appearance.ui_scale` (0.5–3.0, default 1.0) scales the entire UI live;

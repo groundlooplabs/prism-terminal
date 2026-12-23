@@ -316,6 +316,21 @@ git config core.hooksPath .githooks
 
 ## Install
 
+Packages (x86_64) are on the
+[releases page](https://github.com/groundlooplabs/prism-terminal/releases).
+Download the one for your distribution, then:
+
+```sh
+sudo apt install ./prism-*.deb        # Debian 13, Ubuntu 26.04
+sudo dnf install ./prism-*.rpm        # Fedora
+sudo zypper install --allow-unsigned-rpm ./prism-*.rpm   # openSUSE Tumbleweed
+sudo pacman -U ./prism-*.pkg.tar.zst  # Arch
+```
+
+Prism needs Qt 6.5 or newer, so Ubuntu 24.04 is not supported.
+
+### From source
+
 Arch/Omarchy packaging files live in `packaging/` (`PKGBUILD`,
 `prism.desktop`, `icons/hicolor/` icon theme, `prism.1`). A normal CMake
 install installs the binary, desktop entry, icon theme, man page and license:

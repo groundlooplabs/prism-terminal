@@ -1,0 +1,86 @@
+name: Packages
+
+# Builds and install-tests every package. Pushing a v* tag also publishes them
+# as a GitHub release.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'CMakeLists.txt'
+      - 'cmake/**'
+      - 'packaging/**'
+      - 'src/**'
+      - 'qml/**'
+      - '.github/workflows/packages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: debian13, image: 'debian:13', kind: deb }
+          - { label: ubuntu26.04, image: 'ubuntu:26.04', kind: deb }
+          - { label: fedora43, image: 'fedora:43', kind: rpm }
+          - { label: fedora44, image: 'fedora:44', kind: rpm }
+          - { label: opensuse-tumbleweed, image: 'opensuse/tumbleweed', kind: rpm }
+          - { label: arch, image: 'archlinux:latest', kind: arch }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build package
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "${{ matrix.image }}" \
+            bash packaging/container-build.sh "${{ matrix.kind }}" "${{ matrix.label }}" \
+            >build.log 2>&1 || {
+              cat build.log
+              echo "::error title=build ${{ matrix.label }}::$(tail -n 25 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+              exit 1
+            }
+          cat build.log
+          ls -l dist
+      - name: Install and run on a clean image
+        run: |
+          docker run --rm -v "$PWD:/work:ro" -w /work "${{ matrix.image }}" \
+            bash packaging/container-test.sh "${{ matrix.kind }}" >test.log 2>&1 || {
+              cat test.log
+              echo "::error title=test ${{ matrix.label }}::$(tail -n 25 test.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+              exit 1
+            }
+          cat test.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prism-${{ matrix.label }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the project version
+        run: grep -q "^project(Prism VERSION ${GITHUB_REF_NAME#v} " CMakeLists.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -- * >SHA256SUMS)
+          awk -v v="${GITHUB_REF_NAME#v}" \
+            '/^## \[/ { on = index($0, "[" v "]") > 0; next } on' CHANGELOG.md >notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
+            --title "Prism ${GITHUB_REF_NAME#v}" --notes-file notes.md

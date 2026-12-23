@@ -12,6 +12,7 @@ license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'freetype2' 'fontconfig'
          'harfbuzz' 'tomlplusplus')
 makedepends=('cmake' 'ninja' 'pkgconf')
+options=('!debug')
 source=("prism-$pkgver.tar.gz")
 sha256sums=('SKIP')
 
