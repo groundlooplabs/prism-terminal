@@ -6,7 +6,11 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.1]
+
 ### Fixed
+- Color swatches in Settings → Appearance (theme cards and preview) were all
+  black instead of showing the theme's palette.
 - Memory leak when no installed font contains a character shown in the terminal.
 
 ## [0.8.0]

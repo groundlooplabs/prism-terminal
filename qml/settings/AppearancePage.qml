@@ -113,7 +113,7 @@ Item {
                             spacing: 3
                             Repeater {
                                 model: modelData.swatches.slice(0, 8)
-                                Rectangle { width: 9; height: 9; radius: 2; color: model; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.25) }
+                                Rectangle { width: 9; height: 9; radius: 2; color: modelData; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.25) }
                             }
                         }
                         MouseArea {
@@ -179,7 +179,7 @@ Item {
                     spacing: 4
                     Repeater {
                         model: themePreviewBox.pal
-                        Rectangle { width: 15; height: 15; radius: 3; color: model; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.25) }
+                        Rectangle { width: 15; height: 15; radius: 3; color: modelData; border.width: 1; border.color: Qt.rgba(0, 0, 0, 0.25) }
                     }
                 }
             }

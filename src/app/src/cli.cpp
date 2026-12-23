@@ -5,7 +5,7 @@
 
 namespace prism::app {
 
-QString prism_version() { return QStringLiteral("0.8.0"); }
+QString prism_version() { return QStringLiteral("0.8.1"); }
 
 QString cli_help_text() {
   return QStringLiteral(

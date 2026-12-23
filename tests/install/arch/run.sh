@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Clean Arch container install test (T7.2): build prism-0.8.0.tar.gz from the
+# Clean Arch container install test (T7.2): build prism-0.8.1.tar.gz from the
 # mounted repository, build/install with makepkg, verify files and CLI.
 set -euo pipefail
 repo="${1:-/workspace}"
-ver="0.8.0"
+ver="0.8.1"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -20,7 +20,7 @@ test -f /usr/share/icons/hicolor/scalable/apps/prism.svg
 pacman -Ql prism | grep -q '^prism /usr/share/man/man1/prism\.1'
 test -f /usr/share/licenses/prism/LICENSE
 desktop-file-validate /usr/share/applications/prism.desktop
-prism --version | grep -q "0\\.8\\.0"
+prism --version | grep -q "0\\.8\\.1"
 prism --help | grep -q "prism msg <command>"
 if prism --no-such-option >/dev/null 2>&1; then
   echo "invalid option unexpectedly succeeded" >&2

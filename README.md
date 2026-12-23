@@ -342,7 +342,7 @@ cmake --build build/release
 cmake --install build/release --prefix /usr
 ```
 
-To build an Arch package from a checkout, create `prism-0.8.0.tar.gz` next to
+To build an Arch package from a checkout, create `prism-0.8.1.tar.gz` next to
 `packaging/PKGBUILD` and run `makepkg -si` there (or use
 `tests/install/arch/run.sh` in a clean Arch container).
 

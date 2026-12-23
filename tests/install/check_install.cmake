@@ -26,7 +26,7 @@ endforeach()
 execute_process(
   COMMAND "${prefix}/bin/prism" --version
   RESULT_VARIABLE ver_rc OUTPUT_VARIABLE ver_out ERROR_VARIABLE ver_err)
-if(NOT ver_rc EQUAL 0 OR NOT ver_out MATCHES "prism 0\\.8\\.0")
+if(NOT ver_rc EQUAL 0 OR NOT ver_out MATCHES "prism 0\\.8\\.1")
   message(FATAL_ERROR "installed --version failed (${ver_rc}): ${ver_out} ${ver_err}")
 endif()
 execute_process(
