@@ -6,6 +6,9 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- Memory leak when no installed font contains a character shown in the terminal.
+
 ## [0.8.0]
 
 ### Added — packages

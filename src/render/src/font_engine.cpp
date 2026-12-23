@@ -30,6 +30,14 @@ struct Face {
   std::string file;
   int index = 0;
   bool has_hb = false;
+
+  Face() = default;
+  Face(const Face&) = delete;
+  Face& operator=(const Face&) = delete;
+  ~Face() {
+    if (hb != nullptr) hb_font_destroy(hb);
+    if (ft != nullptr) FT_Done_Face(ft);
+  }
 };
 
 std::uint32_t next_codepoint(std::string_view s, std::size_t& i) {
@@ -433,11 +441,7 @@ FontEngine::FontEngine(const FontOptions& options) : impl_(std::make_unique<Impl
 
 FontEngine::~FontEngine() {
   if (!impl_) return;
-  for (auto& face : impl_->faces) {
-    if (face->hb != nullptr) hb_font_destroy(face->hb);
-    if (face->ft != nullptr) FT_Done_Face(face->ft);
-  }
-  impl_->faces.clear();
+  impl_->faces.clear();  // before the library that owns them
   if (impl_->lib != nullptr) FT_Done_FreeType(impl_->lib);
 }
 

@@ -28,7 +28,7 @@ jobs:
             qml6-module-qtquick-window qml6-module-qtqml-workerscript \
             libfreetype-dev libfontconfig-dev libharfbuzz-dev libtomlplusplus-dev \
             libxcb1-dev libgl1-mesa-dri libegl1 libglx-mesa0 libxkbcommon0 \
-            fonts-dejavu-core locales xvfb xauth
+            fonts-dejavu-core locales xvfb xauth zsh
           locale-gen de_DE.UTF-8
       - uses: actions/checkout@v4
       - name: Configure
@@ -61,7 +61,7 @@ jobs:
             qml6-module-qtquick-window qml6-module-qtqml-workerscript \
             libfreetype-dev libfontconfig-dev libharfbuzz-dev libtomlplusplus-dev \
             libxcb1-dev libgl1-mesa-dri libegl1 libglx-mesa0 libxkbcommon0 \
-            fonts-dejavu-core locales xvfb xauth
+            fonts-dejavu-core locales xvfb xauth zsh
           locale-gen de_DE.UTF-8
       - uses: actions/checkout@v4
       - name: Configure with clang + warnings-as-errors

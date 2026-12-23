@@ -89,6 +89,10 @@ target_compile_definitions(test_font PRIVATE
   PRISM_TEST_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/render/golden")
 set_tests_properties(test_font PROPERTIES
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
+# Again with only the bundled fonts, so the no-fallback-glyph path always runs.
+add_test(NAME test_font_no_fallback COMMAND test_font "[fallback]")
+set_tests_properties(test_font_no_fallback PROPERTIES
+  ENVIRONMENT "FONTCONFIG_FILE=${CMAKE_CURRENT_SOURCE_DIR}/fonts/fonts.conf;LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
 
 # TerminalView UI tests (T2.3-T2.6) — offscreen + software OpenGL (llvmpipe)
 add_library(prism_qt_gui_test_main STATIC support/qt_gui_catch_main.cpp)
