@@ -1,0 +1,5 @@
+size=4x20 cursor=1,3 alt=0 scrollback=0 title="demo"
+hello
+red
+ok
+

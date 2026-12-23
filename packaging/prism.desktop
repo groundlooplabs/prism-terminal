@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Prism
+GenericName=Terminal Emulator
+Comment=GPU-rendered terminal emulator with live shell and theme integration
+Exec=prism
+Icon=prism
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;console;command;prompt;tty;tabs;splits;
+StartupNotify=true
+StartupWMClass=prism
+X-TerminalArgExec=-e
+X-TerminalArgDir=--working-directory=

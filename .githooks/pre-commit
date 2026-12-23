@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Prism pre-commit hook (PLAN.md §4).
+# Checks staged files with the tools available on this machine; missing tools
+# are skipped with a warning instead of failing the commit.
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+QML_BIN=""
+for candidate in qmllint /usr/lib/qt6/bin/qmllint /usr/lib/qt5/bin/qmllint; do
+  if command -v "$candidate" >/dev/null 2>&1; then QML_BIN="$(command -v "$candidate")"; break; fi
+done
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+mapfile -t STAGED < <(git diff --cached --name-only --diff-filter=ACMR)
+if [ "${#STAGED[@]}" -eq 0 ]; then exit 0; fi
+
+status=0
+
+# --- C/C++ formatting -------------------------------------------------------
+if have clang-format; then
+  for f in "${STAGED[@]}"; do
+    case "$f" in
+      *.cpp|*.cc|*.h|*.hpp)
+        if ! clang-format --dry-run --Werror "$f" >/dev/null 2>&1; then
+          echo "pre-commit: clang-format would reformat $f"
+          status=1
+        fi
+        ;;
+    esac
+  done
+else
+  echo "pre-commit: clang-format not installed, skipping C++ format check" >&2
+fi
+
+# --- QML lint ---------------------------------------------------------------
+if [ -n "$QML_BIN" ]; then
+  for f in "${STAGED[@]}"; do
+    case "$f" in
+      *.qml)
+        if ! "$QML_BIN" -I /usr/lib/qt6/qml "$f" >/dev/null 2>&1; then
+          echo "pre-commit: qmllint failed for $f"
+          "$QML_BIN" -I /usr/lib/qt6/qml "$f" || true
+          status=1
+        fi
+        ;;
+    esac
+  done
+else
+  echo "pre-commit: qmllint not installed, skipping QML lint" >&2
+fi
+
+# --- CMake formatting -------------------------------------------------------
+if have cmake-format; then
+  for f in "${STAGED[@]}"; do
+    case "$f" in
+      CMakeLists.txt|*.cmake)
+        if ! cmake-format --check "$f" >/dev/null 2>&1; then
+          echo "pre-commit: cmake-format would reformat $f"
+          status=1
+        fi
+        ;;
+    esac
+  done
+fi
+
+# --- Shell scripts ----------------------------------------------------------
+if have shellcheck; then
+  for f in "${STAGED[@]}"; do
+    case "$f" in
+      *.sh|scripts/*|.githooks/*)
+        if head -n1 "$f" 2>/dev/null | grep -q '^#!.*sh'; then
+          if ! shellcheck "$f"; then status=1; fi
+        fi
+        ;;
+    esac
+  done
+else
+  echo "pre-commit: shellcheck not installed, skipping shell lint" >&2
+fi
+
+# --- Secrets scan -----------------------------------------------------------
+secret_re='(-----BEGIN [A-Z ]*PRIVATE KEY-----|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,})'
+for f in "${STAGED[@]}"; do
+  if git show ":$f" 2>/dev/null | grep -Eq "$secret_re"; then
+    echo "pre-commit: possible secret in $f"
+    status=1
+  fi
+done
+
+# --- Qt-free dependency rule (fast local check) -----------------------------
+if ! cmake -P "$ROOT/cmake/CheckNoQt.cmake" >/dev/null; then
+  echo "pre-commit: Qt-free dependency rule violated (see cmake/CheckNoQt.cmake)"
+  status=1
+fi
+
+exit "$status"

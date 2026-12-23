@@ -1,0 +1,32 @@
+# Maintainer: Prism contributors
+# Local/release PKGBUILD. For a tagged release, replace source=() with the
+# release tarball URL and update sha256sums; for local builds place
+# prism-$pkgver.tar.gz next to this PKGBUILD.
+pkgname=prism
+pkgver=0.8.0
+pkgrel=1
+pkgdesc="GPU-rendered terminal emulator with live shell and theme integration"
+arch=('x86_64' 'aarch64')
+url="https://github.com/groundlooplabs/prism-terminal"
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'freetype2' 'fontconfig'
+         'harfbuzz' 'tomlplusplus')
+makedepends=('cmake' 'ninja' 'pkgconf')
+source=("prism-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$srcdir/prism-$pkgver"
+  cmake -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DPRISM_BUILD_TESTS=OFF \
+    -DPRISM_BUILD_TOOLS=OFF
+  cmake --build build
+}
+
+package() {
+  cd "$srcdir/prism-$pkgver"
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

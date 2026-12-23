@@ -1,0 +1,39 @@
+# Build directories
+build/
+build-*/
+.cache/
+compile_commands.json
+
+# Packaging output (publish these as release assets instead)
+packaging/*.tar.gz
+packaging/*.pkg.tar.*
+packaging/pkg/
+packaging/src/
+
+# Local environment / credentials
+.env
+.env.*
+*.pem
+*.key
+
+# Editor / tooling
+*.user
+.vscode/
+.idea/
+.clangd/
+
+# Test / golden diff artifacts
+tests/**/actual/
+tests/**/diff/
+Testing/
+*.gcda
+*.gcno
+*.profraw
+*.profdata
+
+# Fuzzing
+fuzz/corpus/
+fuzz/crash-*
+fuzz/leak-*
+fuzz/timeout-*
+*.log

@@ -1,0 +1,5 @@
+export ZSH=/opt/oh-my-zsh
+ZSH_THEME="powerlevel10k/powerlevel10k"
+POWERLEVEL9K_DISABLE_CONFIGURATION_WIZARD=true
+plugins=(git)
+source $ZSH/oh-my-zsh.sh

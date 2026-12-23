@@ -1,0 +1,16 @@
+Checks: >-*
+  -bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -cppcoreguidelines-*,
+  -fuchsia-*,
+  -google-*,
+  -llvm-header-guard,
+  -misc-include-cleaner,
+  -modernize-use-trailing-return-type,
+  -readability-identifier-length,
+  -readability-magic-numbers,
+  -readability-function-cognitive-complexity,
+WarningsAsErrors: ''
+HeaderFilterRegex: 'src/.*/include/.*'
+FormatStyle: file

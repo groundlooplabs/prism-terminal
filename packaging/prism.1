@@ -1,0 +1,184 @@
+.TH PRISM 1 "2026-12" "Prism 0.8.0" "User Commands"
+.SH NAME
+prism \- GPU-rendered terminal emulator with live theming
+.SH SYNOPSIS
+.B prism
+[\fIOPTIONS\fR]
+.br
+.B prism \-e
+.I command
+[\fIargs...\fR]
+.br
+.B prism doctor
+.br
+.B prism msg
+.I command
+.br
+.B prism \-\-help | \-\-version
+.SH DESCRIPTION
+.B Prism
+is a Qt Quick / C++20 terminal emulator for Linux (Wayland primary, X11
+supported).  It provides GPU-rendered terminal panes, tabs and tiled splits,
+shell integration (OSC 7 cwd and OSC 133 prompt marks for bash, zsh and fish),
+live shell-side theming from one palette without editing dotfiles, profiles,
+a schema-validated TOML configuration with live reload, a settings GUI and
+theme editor, motion/reduce-motion support and optional Omarchy integration.
+.PP
+User dotfiles are never modified; shell integration is injected per session
+through a private runtime directory under
+.IR $XDG_RUNTIME_DIR/prism/ .
+.SH OPTIONS
+.TP
+.BR \-\-profile " " \fIname\fR
+Start with the named profile from
+.IR prism.toml .
+New tabs/windows in this process use it as the default profile.
+.TP
+.BR \-\-working\-directory " " \fIdir\fR
+Start the shell in
+.IR dir .
+The directory must exist.  With this option (or
+.BR \-\-profile )
+the previous workspace state is not restored.
+.TP
+.BR \-\-config " " \fIpath\fR
+Load configuration from
+.I path
+instead of
+.IR ~/.config/prism/prism.toml .
+.TP
+.B \-\-omarchy
+Follow the Omarchy theme
+.RB ( colors.toml )
+and monospace font live when available.  Equivalent to
+.I PRISM_OMARCHY=1
+or
+.I [omarchy] enabled = true
+in the configuration.
+.TP
+.B \-\-no\-omarchy
+Disable Omarchy integration for this process.
+.TP
+.BR \-\-log\-level " " \fIlevel\fR
+Set diagnostic log level: trace, debug, info, warning, error, critical or off.
+.TP
+.BR \-e ", " \-\-command " " \fIcommand\fR [\fIargs...\fR]
+Run
+.I command
+directly (without a shell) in the first terminal instead of starting a
+shell; everything after
+.B \-e
+is taken verbatim as the command and its arguments. This is the entry
+point used by
+.BR xdg\-terminal\-exec (1)
+when Prism is the default terminal, so terminal launchers and TUI apps
+open inside Prism. The command must exist and be executable, or Prism
+exits with an error before opening a window. Later tabs and splits in
+the same window start shells from the configured profile as usual.
+.TP
+.BR \-h ", " \-\-help
+Print usage, remote commands, environment and files, then exit.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.SH DIAGNOSTICS
+.B prism doctor
+runs headless checks for fontconfig monospace/CJK/emoji fallbacks, available
+shells and default shell, embedded shell integration preparation for every
+supported shell, configuration validity, display/session and Wayland runtime
+socket, compositor hints and optional Omarchy theme discovery.  It prints
+[ OK ], [WARN] or [FAIL] lines and exits 0 unless a failure is reported.
+.SH REMOTE COMMANDS
+.B prism msg
+.I command
+sends one command to the already running Prism instance through a local Unix
+socket
+.RB ( $PRISM_IPC_SOCKET
+or
+.IR $XDG_RUNTIME_DIR/prism/ipc\-<display> ).
+.TP
+.BR new\-tab ", " tab.new
+Open a new terminal tab in the running instance.
+.TP
+.BR new\-window ", " window.new
+Open a new Prism window.
+.TP
+.B toggle\-settings
+Open or close the settings panel.
+.TP
+.B show
+Raise and activate the running window(s).
+.TP
+.I <builtin-command-id>
+Run any built-in command id (for example
+.BR pane.splitRight ,
+.BR search.open ,
+.BR settings.open ).
+.PP
+If no instance is running the command exits with status 1 and prints an error.
+.SH FILES
+.TP
+.I ~/.config/prism/prism.toml
+User configuration (schema validated; unknown keys warn).
+.TP
+.I ~/.config/prism/themes/*.toml
+Custom themes; same-named custom themes override bundled themes.
+.TP
+.I ~/.local/share/prism/state.json
+Restored workspace/tab/split state (honours
+.IR XDG_STATE_HOME ).
+.TP
+.I $XDG_RUNTIME_DIR/prism/<session>/
+Private per-session shell scripts, wrappers and live theme files.
+.TP
+.IR ~/.local/state/omarchy/current/theme/colors.toml ", " ~/.config/omarchy/current/theme/colors.toml
+Watched Omarchy theme files when integration is enabled.
+.SH ENVIRONMENT
+.TP
+.I PRISM_IPC_SOCKET
+Override the single-instance IPC socket path.
+.TP
+.I PRISM_OMARCHY
+Set to 1/true to enable Omarchy integration.
+.TP
+.I PRISM_OMARCHY_THEME
+Override the Omarchy colors.toml path.
+.TP
+.I PRISM_REDUCE_MOTION
+Set to 1 to disable/shorten animations (also honours gtk-enable-animations=false,
+KDE AnimationDurationFactor=0 and NO_ANIMATIONS).
+.TP
+.I PRISM_SHELL_INTEGRATION
+Set to 0 inside a shell to disable integration scripts.
+.TP
+.I XDG_CONFIG_HOME ", " XDG_STATE_HOME ", " XDG_RUNTIME_DIR
+Standard XDG base directories.
+.SH EXAMPLES
+.TP
+.EX
+prism --profile work --working-directory ~/src/project
+.EE
+Start a fresh session using the work profile in the given directory.
+.TP
+.EX
+prism msg new-tab
+.EE
+Ask the running instance to open a new tab.
+.TP
+.EX
+prism --config ~/.config/prism/experiment.toml
+.EE
+Run with an alternate configuration file.
+.TP
+.EX
+prism -e btop
+.EE
+Run
+.BR btop (1)
+directly in a Prism window instead of a shell (what terminal launchers
+and TUI apps do when Prism is the default terminal).
+.SH SEE ALSO
+.BR prism.toml (5),
+.BR omarchy (1)
+.SH AUTHOR
+Prism contributors.  License: MIT.

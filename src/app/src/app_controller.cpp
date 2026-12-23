@@ -1,0 +1,636 @@
+// SPDX-License-Identifier: MIT
+#include "prism/app/app_controller.hpp"
+
+#include <QClipboard>
+#include <QDebug>
+#include <QCoreApplication>
+#include <QEvent>
+#include <QGuiApplication>
+#include <QKeyEvent>
+#include <QQmlContext>
+#include <QQuickView>
+#include <QSurfaceFormat>
+#include <QTimer>
+#include <QUrl>
+
+#include <algorithm>
+#include <cstdio>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "prism/app/settings_controller.hpp"
+#include "prism/app/window_effects.hpp"
+#include "prism/config/command_palette.hpp"
+
+namespace prism::app {
+
+namespace {
+
+std::optional<config::KeyChord> chord_from_event(const QKeyEvent* event) {
+  config::KeyChord chord;
+  const Qt::KeyboardModifiers mods = event->modifiers();
+  chord.ctrl = mods.testFlag(Qt::ControlModifier);
+  chord.alt = mods.testFlag(Qt::AltModifier);
+  chord.meta = mods.testFlag(Qt::MetaModifier);
+  chord.shift = mods.testFlag(Qt::ShiftModifier);
+  const int key = event->key();
+  if (key >= Qt::Key_A && key <= Qt::Key_Z) {
+    chord.key = std::string(1, static_cast<char>('A' + (key - Qt::Key_A)));
+  } else if (key >= Qt::Key_0 && key <= Qt::Key_9) {
+    chord.key = std::string(1, static_cast<char>('0' + (key - Qt::Key_0)));
+  } else if (key >= Qt::Key_F1 && key <= Qt::Key_F24) {
+    chord.key = "F" + std::to_string(key - Qt::Key_F1 + 1);
+  } else {
+    switch (key) {
+      case Qt::Key_Tab:
+      case Qt::Key_Backtab: chord.key = "Tab"; break;
+      case Qt::Key_Return:
+      case Qt::Key_Enter: chord.key = "Enter"; break;
+      case Qt::Key_Escape: chord.key = "Escape"; break;
+      case Qt::Key_Space: chord.key = "Space"; break;
+      case Qt::Key_Backspace: chord.key = "Backspace"; break;
+      case Qt::Key_Delete: chord.key = "Delete"; break;
+      case Qt::Key_Insert: chord.key = "Insert"; break;
+      case Qt::Key_Home: chord.key = "Home"; break;
+      case Qt::Key_End: chord.key = "End"; break;
+      case Qt::Key_PageUp: chord.key = "PageUp"; break;
+      case Qt::Key_PageDown: chord.key = "PageDown"; break;
+      case Qt::Key_Up: chord.key = "Up"; break;
+      case Qt::Key_Down: chord.key = "Down"; break;
+      case Qt::Key_Left: chord.key = "Left"; break;
+      case Qt::Key_Right: chord.key = "Right"; break;
+      case Qt::Key_Plus: chord.key = "Plus"; break;
+      case Qt::Key_Minus: chord.key = "Minus"; break;
+      case Qt::Key_Comma: chord.key = "Comma"; break;
+      case Qt::Key_Period: chord.key = "Period"; break;
+      case Qt::Key_Slash: chord.key = "Slash"; break;
+      case Qt::Key_Backslash: chord.key = "Backslash"; break;
+      case Qt::Key_Semicolon: chord.key = "Semicolon"; break;
+      case Qt::Key_Apostrophe: chord.key = "Quote"; break;
+      case Qt::Key_QuoteLeft: chord.key = "Backquote"; break;
+      case Qt::Key_BracketLeft: chord.key = "BracketLeft"; break;
+      case Qt::Key_BracketRight: chord.key = "BracketRight"; break;
+      case Qt::Key_Equal: chord.key = "Equal"; break;
+      default: return std::nullopt;
+    }
+  }
+  return chord;
+}
+
+}  // namespace
+
+AppController::AppController(session::Workspace* workspace, QObject* parent)
+    : QObject(parent), workspace_(workspace), keybindings_(config::Keybindings::withDefaults()) {
+  chord_timer_ = new QTimer(this);
+  chord_timer_->setSingleShot(true);
+  connect(chord_timer_, &QTimer::timeout, this, [this]() { clearPendingChords(); });
+}
+
+AppController::~AppController() {
+  // Detach from windows before deleting them so the destroyed handler does not
+  // mutate windows_ while we iterate.
+  for (auto& entry : windows_) {
+    if (entry.view) {
+      entry.view->disconnect(this);
+      entry.view->removeEventFilter(this);
+      QObject::disconnect(entry.view, nullptr, this, nullptr);
+      delete entry.view.data();
+    }
+  }
+  windows_.clear();
+}
+
+void AppController::installOnWindow(QWindow* window) {
+  if (window == nullptr) return;
+  window->installEventFilter(this);
+}
+
+bool AppController::eventFilter(QObject* watched, QEvent* event) {
+  if (event->type() == QEvent::KeyPress) {
+    auto* key_event = static_cast<QKeyEvent*>(event);
+    if (handleKeyEvent(key_event)) return true;
+  } else if (event->type() == QEvent::Close) {
+    for (auto& entry : windows_) {
+      if (entry.view.data() == watched) {
+        // Delete-on-close for QWindow-backed views (QWindow has no
+        // WA_DeleteOnClose): schedule a queued delete so the close completes.
+        QMetaObject::invokeMethod(watched, "deleteLater", Qt::QueuedConnection);
+        break;
+      }
+    }
+  }
+  return QObject::eventFilter(watched, event);
+}
+
+void AppController::setKeybindings(config::Keybindings bindings) {
+  keybindings_ = std::move(bindings);
+  clearPendingChords();
+}
+
+void AppController::setTheme(const theme::Theme& theme) {
+  auto color_of = [](const vtcore::Rgb& c, int alpha = 255) {
+    return QColor(c.r, c.g, c.b, alpha);
+  };
+  // Blend `over` into `base` by `t` (0..1): surfaces derived from bg/fg adapt
+  // to both dark and light themes (fg is light on dark themes, dark on light).
+  auto blend = [](const vtcore::Rgb& base, const vtcore::Rgb& over, double t) {
+    auto mix = [t](std::uint8_t b, std::uint8_t o) {
+      return static_cast<std::uint8_t>(b + (static_cast<int>(o) - static_cast<int>(b)) * t);
+    };
+    return QColor(mix(base.r, over.r), mix(base.g, over.g), mix(base.b, over.b));
+  };
+  theme_foreground_ = color_of(theme.fg);
+  theme_background_ = color_of(theme.bg);
+  theme_cursor_ = color_of(theme.cursor);
+  theme_selection_ = color_of(theme.selection_bg, 0xb0);
+  theme_ui_bg_ = color_of(theme.ui_bg);
+  theme_ui_fg_ = color_of(theme.ui_fg);
+  theme_ui_muted_ = color_of(theme.ui_muted);
+  theme_ui_border_ = color_of(theme.ui_border);
+  theme_ui_accent_ = color_of(theme.ui_accent);
+  theme_ui_error_ = color_of(theme.ui_error);
+  theme_ui_warning_ = color_of(theme.ui_warning);
+  theme_ui_success_ = color_of(theme.ui_success);
+  theme_chrome_bg_ = blend(theme.bg, theme.fg, 0.075);
+  theme_surface_ = blend(theme.bg, theme.fg, 0.14);
+  theme_surface_hover_ = blend(theme.bg, theme.fg, 0.21);
+  theme_surface_active_ = blend(theme.bg, theme.ui_accent, 0.28);
+  theme_accent_tint_ = blend(theme.bg, theme.ui_accent, 0.22);
+  QVariantList pal;
+  pal.reserve(16);
+  for (std::size_t i = 0; i < 16; ++i) pal.push_back(color_of(theme.palette[i]));
+  theme_palette_ = pal;
+  emit themeChanged();
+}
+
+void AppController::setTerminalSettings(int scrollback_lines, const QString& cursor_shape,
+                                        bool cursor_blink, bool copy_on_select,
+                                        bool visual_bell) {
+  const int lines = std::max(0, scrollback_lines);
+  const QString shape =
+      (cursor_shape == QStringLiteral("underline") || cursor_shape == QStringLiteral("bar"))
+          ? cursor_shape
+          : QStringLiteral("block");
+  const bool changed = terminal_scrollback_lines_ != lines ||
+                       terminal_cursor_shape_ != shape ||
+                       terminal_cursor_blink_ != cursor_blink ||
+                       terminal_copy_on_select_ != copy_on_select ||
+                       terminal_visual_bell_ != visual_bell;
+  terminal_scrollback_lines_ = lines;
+  terminal_cursor_shape_ = shape;
+  terminal_cursor_blink_ = cursor_blink;
+  terminal_copy_on_select_ = copy_on_select;
+  terminal_visual_bell_ = visual_bell;
+  if (workspace_ != nullptr) {
+    session::TerminalSettings settings;
+    settings.scrollback_lines = lines;
+    settings.cursor_shape = shape == QStringLiteral("underline")
+                                ? vtcore::CursorShape::Underline
+                                : (shape == QStringLiteral("bar") ? vtcore::CursorShape::Bar
+                                                                  : vtcore::CursorShape::Block);
+    settings.cursor_blink = cursor_blink;
+    workspace_->applyTerminalSettings(settings);
+  }
+  if (changed) emit terminalSettingsChanged();
+}
+
+void AppController::setTerminalAppearance(const QString& family, qreal size, qreal line_height,
+                                          bool ligatures, qreal padding) {
+  const QString new_family = family.isEmpty() ? QStringLiteral("monospace") : family;
+  const qreal new_size = size > 0.0 ? size : 14.0;
+  const qreal new_line_height = std::clamp<qreal>(line_height, 0.5, 3.0);
+  const qreal new_padding = std::max<qreal>(0.0, padding);
+  const bool changed = terminal_font_family_ != new_family ||
+                       !qFuzzyCompare(terminal_font_size_ + 1.0, new_size + 1.0) ||
+                       !qFuzzyCompare(terminal_line_height_ + 1.0, new_line_height + 1.0) ||
+                       terminal_ligatures_ != ligatures ||
+                       !qFuzzyCompare(terminal_padding_ + 1.0, new_padding + 1.0);
+  terminal_font_family_ = new_family;
+  terminal_font_size_ = new_size;
+  terminal_line_height_ = new_line_height;
+  terminal_ligatures_ = ligatures;
+  terminal_padding_ = new_padding;
+  if (changed) emit appearanceChanged();
+}
+
+void AppController::setWindowAppearance(qreal opacity, bool blur) {
+  const qreal o = std::clamp<qreal>(opacity, 0.1, 1.0);
+  if (qFuzzyCompare(window_opacity_ + 1.0, o + 1.0) && window_blur_ == blur) return;
+  window_opacity_ = o;
+  window_blur_ = blur;
+  applyWindowEffectsToAll();
+  emit appearanceChanged();
+}
+
+bool AppController::windowOpacityNative() const {
+  // The xcb plugin implements QWindow::setOpacity (compositor-backed
+  // _NET_WM_WINDOW_OPACITY); the Wayland plugin does not support it.
+  return QGuiApplication::platformName().startsWith(QStringLiteral("xcb"));
+}
+
+void AppController::setBackgroundOpacity(qreal opacity) {
+  const qreal o = std::clamp<qreal>(opacity, 0.1, 1.0);
+  if (qFuzzyCompare(background_opacity_ + 1.0, o + 1.0)) return;
+  background_opacity_ = o;
+  emit appearanceChanged();
+}
+
+void AppController::setUiScale(qreal scale) {
+  const qreal s = std::clamp<qreal>(scale, 0.5, 3.0);
+  if (qFuzzyCompare(ui_scale_, s)) return;
+  ui_scale_ = s;
+  emit appearanceChanged();
+}
+
+QString AppController::decorationMode() const {
+  return decorationModeName(windowDecorationMode(windows_.empty() ? nullptr : windows_.front().raw));
+}
+
+void AppController::applyWindowEffectsToAll() {
+  const bool prefer_csd =
+      QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
+  for (const WindowEntry& entry : windows_) {
+    if (entry.raw == nullptr) continue;
+    if (WindowEffects* fx = WindowEffects::ensure(entry.raw)) {
+      fx->apply(window_opacity_, window_blur_, window_corner_radius_, prefer_csd);
+    }
+  }
+}
+
+void AppController::clearPendingChords() {
+  pending_chords_.clear();
+  if (chord_timer_ != nullptr) chord_timer_->stop();
+}
+
+void AppController::setSettingsController(SettingsController* settings) {
+  settings_controller_ = settings;
+}
+
+void AppController::openSettings() { setSettingsOpen(true); }
+void AppController::closeSettings() { setSettingsOpen(false); }
+void AppController::toggleSettings() { setSettingsOpen(!settings_open_); }
+
+void AppController::setSettingsOpen(bool open) {
+  if (settings_open_ == open) return;
+  settings_open_ = open;
+  if (open) {
+    // One overlay at a time: settings replace palette/search.
+    setPaletteOpen(false);
+    setSearchOpen(false);
+  }
+  if (!settings_open_) clearPendingChords();
+  emit settingsOpenChanged();
+}
+
+bool AppController::handleKeyEvent(QKeyEvent* event) {
+  if (event == nullptr || event->type() != QEvent::KeyPress) return false;
+  if (settings_open_ && event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
+    setSettingsOpen(false);
+    return true;
+  }
+  if (event->isAutoRepeat() && !pending_chords_.empty()) return true;
+  const auto chord_opt = chord_from_event(event);
+  if (!chord_opt) return false;
+  const config::KeyChord chord = *chord_opt;
+
+  if (!pending_chords_.empty()) {
+    auto seq = pending_chords_;
+    seq.push_back(chord);
+    const config::ResolveResult r = keybindings_.resolve(seq);
+    if (r.status == config::ResolveResult::Status::Matched) {
+      clearPendingChords();
+      executeCommand(QString::fromStdString(r.command));
+      return true;
+    }
+    if (r.status == config::ResolveResult::Status::Prefix) {
+      pending_chords_.push_back(chord);
+      chord_timer_->start(chord_timeout_ms_);
+      return true;
+    }
+    // Sequence failed: cancel pending and try the new chord as a fresh start.
+    clearPendingChords();
+  }
+
+  const config::ResolveResult single = keybindings_.resolve({chord});
+  if (single.status == config::ResolveResult::Status::Matched) {
+    executeCommand(QString::fromStdString(single.command));
+    return true;
+  }
+  if (single.status == config::ResolveResult::Status::Prefix) {
+    pending_chords_ = {chord};
+    chord_timer_->start(chord_timeout_ms_);
+    return true;
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------------------
+// Command palette
+// ---------------------------------------------------------------------------
+
+QString AppController::commandShortcut(const QString& id) const {
+  QStringList labels;
+  const std::string command = id.toStdString();
+  for (const auto& b : keybindings_.bindings()) {
+    if (b.command == command) {
+      labels << QString::fromStdString(b.sequence.to_string());
+    }
+  }
+  return labels.join(QStringLiteral(", "));
+}
+
+QVariantList AppController::filterCommands(const QString& query) const {
+  const std::vector<config::CommandInfo> commands = config::Keybindings::builtin_commands();
+  std::vector<std::string> candidates;
+  candidates.reserve(commands.size());
+  for (const auto& c : commands) {
+    candidates.push_back(c.title + " " + c.id + " " + c.category);
+  }
+  const QByteArray utf8 = query.toUtf8();
+  const auto matches = config::fuzzy_filter(
+      std::string_view(utf8.constData(), static_cast<std::size_t>(utf8.size())), candidates);
+  QVariantList out;
+  out.reserve(static_cast<qsizetype>(matches.size()));
+  for (const auto& m : matches) {
+    const auto& c = commands[static_cast<std::size_t>(m.index)];
+    QVariantMap item;
+    item["id"] = QString::fromStdString(c.id);
+    item["title"] = QString::fromStdString(c.title);
+    item["category"] = QString::fromStdString(c.category);
+    item["score"] = m.score;
+    item["shortcut"] = commandShortcut(item["id"].toString());
+    out.push_back(item);
+  }
+  return out;
+}
+
+void AppController::openPalette() { setPaletteOpen(true); }
+void AppController::closePalette() { setPaletteOpen(false); }
+void AppController::togglePalette() { setPaletteOpen(!palette_open_); }
+
+void AppController::setPaletteOpen(bool open) {
+  if (palette_open_ == open) return;
+  palette_open_ = open;
+  if (open) {
+    setSearchOpen(false);
+    setSettingsOpen(false);
+  }
+  emit paletteOpenChanged();
+}
+
+void AppController::openSearch() { setSearchOpen(true); }
+void AppController::closeSearch() { setSearchOpen(false); }
+
+void AppController::setSearchOpen(bool open) {
+  if (search_open_ == open) return;
+  search_open_ = open;
+  if (open) {
+    setPaletteOpen(false);
+    setSettingsOpen(false);
+  }
+  emit searchOpenChanged();
+}
+
+// ---------------------------------------------------------------------------
+// Clipboard / paste
+// ---------------------------------------------------------------------------
+
+void AppController::setConfirmMultilinePaste(bool enabled) {
+  if (confirm_multiline_paste_ == enabled) return;
+  confirm_multiline_paste_ = enabled;
+  emit confirmMultilinePasteChanged();
+}
+
+void AppController::pasteFromClipboard() {
+  if (QGuiApplication::clipboard() == nullptr) return;
+  pasteText(QGuiApplication::clipboard()->text(QClipboard::Clipboard));
+}
+
+void AppController::pasteText(const QString& text) {
+  if (text.isEmpty() || workspace_ == nullptr) return;
+  if (confirm_multiline_paste_ && text.contains(QLatin1Char('\n'))) {
+    pending_paste_ = text;
+    if (!has_pending_paste_) {
+      has_pending_paste_ = true;
+      emit pendingPasteChanged();
+    }
+    emit multiLinePasteRequested(text);
+    return;
+  }
+  if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+    s->pasteFromText(text);
+  }
+}
+
+void AppController::acceptPendingPaste() {
+  if (!has_pending_paste_) return;
+  const QString text = pending_paste_;
+  pending_paste_.clear();
+  has_pending_paste_ = false;
+  emit pendingPasteChanged();
+  if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+    s->pasteFromText(text);
+  }
+}
+
+void AppController::rejectPendingPaste() {
+  if (!has_pending_paste_) return;
+  pending_paste_.clear();
+  has_pending_paste_ = false;
+  emit pendingPasteChanged();
+}
+
+// ---------------------------------------------------------------------------
+// Command dispatch
+// ---------------------------------------------------------------------------
+
+void AppController::executeCommand(const QString& id) {
+  if (workspace_ == nullptr) return;
+  const QString cmd = id;
+  if (cmd == QLatin1String("tab.new")) {
+    workspace_->newTab();
+  } else if (cmd == QLatin1String("tab.close")) {
+    workspace_->closeTab(workspace_->activeTab());
+  } else if (cmd == QLatin1String("tab.next")) {
+    workspace_->nextTab();
+  } else if (cmd == QLatin1String("tab.prev")) {
+    workspace_->prevTab();
+  } else if (cmd == QLatin1String("tab.rename")) {
+    // UI-level action (tab inline editor).
+  } else if (cmd == QLatin1String("pane.splitRight")) {
+    workspace_->splitFocused(true);
+  } else if (cmd == QLatin1String("pane.splitDown")) {
+    workspace_->splitFocused(false);
+  } else if (cmd == QLatin1String("pane.close")) {
+    const std::uint32_t sid = workspace_->activeSessionId();
+    if (sid != 0) workspace_->closePane(sid);
+  } else if (cmd == QLatin1String("pane.zoom")) {
+    const std::uint32_t sid = workspace_->activeSessionId();
+    if (sid != 0) workspace_->zoomPane(sid);
+  } else if (cmd == QLatin1String("pane.focusLeft")) {
+    workspace_->focusDirection(0);
+  } else if (cmd == QLatin1String("pane.focusRight")) {
+    workspace_->focusDirection(1);
+  } else if (cmd == QLatin1String("pane.focusUp")) {
+    workspace_->focusDirection(2);
+  } else if (cmd == QLatin1String("pane.focusDown")) {
+    workspace_->focusDirection(3);
+  } else if (cmd == QLatin1String("pane.next")) {
+    workspace_->focusNextPane();
+  } else if (cmd == QLatin1String("window.new")) {
+    (void)openWindow();
+  } else if (cmd == QLatin1String("window.close")) {
+    emit windowCloseRequested();
+  } else if (cmd == QLatin1String("clipboard.copy")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->copySelection();
+  } else if (cmd == QLatin1String("clipboard.paste")) {
+    pasteFromClipboard();
+  } else if (cmd == QLatin1String("clipboard.copyLastOutput")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->copyLastOutput();
+  } else if (cmd == QLatin1String("scroll.pageUp")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+      const int rows = s->snapshot() ? std::max(1, s->snapshot()->rows) : 24;
+      s->scrollBy(rows);
+    }
+  } else if (cmd == QLatin1String("scroll.pageDown")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+      const int rows = s->snapshot() ? std::max(1, s->snapshot()->rows) : 24;
+      s->scrollBy(-rows);
+    }
+  } else if (cmd == QLatin1String("prompt.previous")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->jumpToPrompt(-1);
+  } else if (cmd == QLatin1String("prompt.next")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->jumpToPrompt(1);
+  } else if (cmd == QLatin1String("search.open")) {
+    openSearch();
+  } else if (cmd == QLatin1String("search.next")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->searchNext();
+  } else if (cmd == QLatin1String("search.prev")) {
+    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->searchPrevious();
+  } else if (cmd == QLatin1String("commandPalette.open")) {
+    togglePalette();
+  } else if (cmd == QLatin1String("settings.open")) {
+    toggleSettings();
+    emit settingsRequested();
+  } else if (cmd == QLatin1String("app.quit")) {
+    emit quitRequested();
+  }
+  emit commandExecuted(cmd);
+}
+
+// ---------------------------------------------------------------------------
+// Windows
+// ---------------------------------------------------------------------------
+
+QQuickView* AppController::createWindowForWorkspace(session::Workspace* ws, bool show) {
+  if (ws == nullptr) return nullptr;
+  auto* view = new QQuickView();
+  // Alpha-capable surface + transparent clear color so the terminal
+  // background can be translucent (appearance.background_opacity) with the
+  // desktop showing through; opaque content simply paints over it.
+  QSurfaceFormat format = view->format();
+  format.setAlphaBufferSize(8);
+  view->setFormat(format);
+  view->setColor(QColor(0, 0, 0, 0));
+  view->rootContext()->setContextProperty(QStringLiteral("app"), this);
+  view->rootContext()->setContextProperty(QStringLiteral("workspace"), ws);
+  view->setResizeMode(QQuickView::SizeRootObjectToView);
+  view->setSource(QUrl(QStringLiteral("qrc:/Shell.qml")));
+  if (view->status() != QQuickView::Ready) {
+    for (const auto& err : view->errors()) {
+      qWarning("Prism: QML error: %s", qPrintable(err.toString()));
+    }
+    delete view;
+    return nullptr;
+  }
+  view->resize(960, 600);
+  // No QWindow::setOpacity here: WindowEffects::apply (below) handles the
+  // native path on X11, and QML applies opacity on Wayland where the
+  // platform plugin would only warn. Calling it unconditionally printed
+  // "This plugin does not support setting window opacity" on Wayland.
+  if (WindowEffects* fx = WindowEffects::ensure(view)) {
+    fx->apply(window_opacity_, window_blur_, window_corner_radius_,
+              QGuiApplication::platformName().startsWith(QStringLiteral("wayland")));
+  }
+  view->setTitle(ws->activeTitle());
+  connect(ws, &session::Workspace::layoutChanged, view, [view, ws]() {
+    if (view != nullptr) view->setTitle(ws->activeTitle());
+  });
+  view->installEventFilter(this);
+
+  WindowEntry entry;
+  entry.view = view;
+  entry.workspace = ws;
+  entry.raw = view;
+  windows_.push_back(entry);
+
+  connect(view, &QObject::destroyed, this, [this, raw = view]() {
+    for (auto it = windows_.begin(); it != windows_.end(); ++it) {
+      if (it->raw != raw) continue;
+      session::Workspace* owned = it->workspace.data();
+      const bool owns_workspace =
+          owned != nullptr && owned != workspace_ && owned->parent() == this;
+      windows_.erase(it);
+      if (owns_workspace) delete owned;
+      break;
+    }
+    emit windowCountChanged();
+    if (windows_.empty()) emit quitRequested();
+  });
+
+  emit windowCreated(view);
+  emit windowCountChanged();
+  if (show) view->show();
+  return view;
+}
+
+QWindow* AppController::openWindow() {
+  if (workspace_ == nullptr) return nullptr;
+  auto* ws = new session::Workspace(this);
+  ws->setDefaultProfile(workspace_->defaultProfile());
+  ws->newTab();
+  QQuickView* view = createWindowForWorkspace(ws, false);
+  if (view == nullptr) {
+    delete ws;
+    return nullptr;
+  }
+  view->show();
+  return view;
+}
+
+void AppController::detachTabToNewWindow(int tabIndex) {
+  if (workspace_ == nullptr) return;
+  auto handle = workspace_->takeTab(tabIndex);
+  if (!handle) return;
+  auto* ws = new session::Workspace(this);
+  ws->setDefaultProfile(workspace_->defaultProfile());
+  if (!ws->adoptTab(std::move(*handle))) {
+    delete ws;
+    return;
+  }
+  QQuickView* view = createWindowForWorkspace(ws, false);
+  if (view == nullptr) {
+    delete ws;
+    return;
+  }
+  view->show();
+}
+
+int AppController::windowCount() const {
+  int count = 0;
+  for (const auto& entry : windows_) {
+    if (entry.view) ++count;
+  }
+  return count;
+}
+
+QList<QQuickView*> AppController::windows() const {
+  QList<QQuickView*> out;
+  for (const auto& entry : windows_) {
+    if (entry.view) out.append(entry.view.data());
+  }
+  return out;
+}
+
+}  // namespace prism::app

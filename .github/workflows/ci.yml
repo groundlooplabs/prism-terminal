@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  linux-gcc:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [debug, asan]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build g++ pkg-config \
+            qt6-base-dev qt6-declarative-dev qml6-module-qtquick \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts \
+            qml6-module-qtquick-window \
+            libfreetype-dev libfontconfig-dev libharfbuzz-dev libtomlplusplus-dev \
+            libgl1-mesa-dri libegl1 libglx-mesa0 libxkbcommon0
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -G Ninja
+      - name: Build
+        run: cmake --build build/${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+      - name: Qt-free dependency check
+        if: matrix.preset == 'debug'
+        run: cmake --build build/debug --target check_no_qt
+      - name: QML lint
+        if: matrix.preset == 'debug'
+        run: |
+          find qml -name '*.qml' -print0 | xargs -0 -n1 \
+            qmllint -I /usr/lib/x86_64-linux-gnu/qt6/qml
+
+  clang:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake ninja-build clang clang-tidy clang-format pkg-config \
+            qt6-base-dev qt6-declarative-dev \
+            libfreetype-dev libfontconfig-dev libharfbuzz-dev libtomlplusplus-dev \
+            libgl1-mesa-dri libegl1 libglx-mesa0 libxkbcommon0
+      - name: Configure with clang + warnings-as-errors
+        run: |
+          cmake --preset debug -G Ninja \
+            -DCMAKE_CXX_COMPILER=clang++ -DPRISM_WERROR=ON
+      - name: Build
+        run: cmake --build build/debug
+      - name: Test
+        run: ctest --preset debug
+      - name: clang-tidy
+        run: |
+          find src/vtcore src/pty src/layout src/theme -name '*.cpp' -print0 |
+            xargs -0 -r clang-tidy -p build/debug
+      - name: Formatting
+        run: |
+          git ls-files 'src/*' 'tests/*' | grep -E '\.(cpp|hpp|h|cc)$' |
+            xargs -r clang-format --dry-run --Werror
+
+  pre-commit-hooks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install linters
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends shellcheck
+          pip install cmake-format
+      - name: Run hooks on all tracked files
+        run: |
+          git add -A
+          .githooks/pre-commit
+
+  shell-compat-container:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build compatibility container
+        run: docker build -t prism-compat tests/integration/container
+      - name: Build and run shell-integration matrix in container
+        run: |
+          docker run --rm \
+            -v "$PWD:/work" -w /work \
+            -e QT_QPA_PLATFORM=offscreen \
+            -e QT_QUICK_BACKEND=opengl -e QSG_RHI_BACKEND=opengl -e QSG_RENDER_LOOP=basic \
+            prism-compat bash -c '
+              cmake --preset release -G Ninja &&
+              cmake --build build/release -j"$(nproc)" --target test_compat_matrix test_shellint_integration &&
+              ctest --test-dir build/release -R "test_compat_matrix|test_shellint_integration|test_pty" --output-on-failure
+            '
+
+  arch-install:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build clean Arch install container
+        run: docker build -t prism-arch-install tests/install/arch
+      - name: PKGBUILD + install + CLI check
+        run: |
+          docker run --rm -v "$PWD:/workspace:ro" prism-arch-install \
+            bash /workspace/tests/install/arch/run.sh /workspace

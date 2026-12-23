@@ -1,0 +1,5 @@
+add_library(prism_layout STATIC src/tree.cpp)
+add_library(prism::layout ALIAS prism_layout)
+target_include_directories(prism_layout PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+target_compile_features(prism_layout PUBLIC cxx_std_20)
+target_link_libraries(prism_layout PUBLIC prism_flags)

@@ -1,0 +1,116 @@
+# Prism theme: prism-dark (serial 10)
+set -gx PRISM_THEME_SERIAL 10
+set -gx PRISM_THEME_NAME 'prism-dark'
+if not set -q LS_COLORS
+    set -gx LS_COLORS 'rs=0:di=01;38;2;95;135;216:ln=38;2;79;180;192:mh=00:pi=38;2;216;180;74:so=38;2;180;111;216:do=38;2;180;111;216:bd=01;38;2;216;180;74:cd=01;38;2;216;180;74:or=01;38;2;224;91;91:mi=38;2;224;91;91:su=38;2;255;255;255;48;2;224;91;91:sg=38;2;28;28;28;48;2;216;180;74:ca=38;2;28;28;28;48;2;224;91;91:tw=38;2;28;28;28;48;2;92;184;92:ow=38;2;95;135;216:st=48;2;79;180;192:ex=01;38;2;92;184;92:*.tar=38;2;216;180;74:*.gz=38;2;216;180;74:*.zip=38;2;216;180;74:*.png=38;2;180;111;216:*.jpg=38;2;180;111;216:*.md=38;2;79;180;192'
+    set -g PRISM_THEME_OWN_LS_COLORS 1
+else if test "$PRISM_THEME_OWN_LS_COLORS" = 1; and test "$LS_COLORS" = "$PRISM_THEME_LAST_LS_COLORS"
+    set -gx LS_COLORS 'rs=0:di=01;38;2;95;135;216:ln=38;2;79;180;192:mh=00:pi=38;2;216;180;74:so=38;2;180;111;216:do=38;2;180;111;216:bd=01;38;2;216;180;74:cd=01;38;2;216;180;74:or=01;38;2;224;91;91:mi=38;2;224;91;91:su=38;2;255;255;255;48;2;224;91;91:sg=38;2;28;28;28;48;2;216;180;74:ca=38;2;28;28;28;48;2;224;91;91:tw=38;2;28;28;28;48;2;92;184;92:ow=38;2;95;135;216:st=48;2;79;180;192:ex=01;38;2;92;184;92:*.tar=38;2;216;180;74:*.gz=38;2;216;180;74:*.zip=38;2;216;180;74:*.png=38;2;180;111;216:*.jpg=38;2;180;111;216:*.md=38;2;79;180;192'
+end
+set -g PRISM_THEME_LAST_LS_COLORS "$LS_COLORS"
+if not set -q EZA_COLORS
+    set -gx EZA_COLORS 'di=01;38;2;95;135;216:ln=38;2;79;180;192:ex=01;38;2;92;184;92:uu=01;38;2;216;180;74:un=38;2;216;180;74:gn=38;2;92;184;92:tr=38;2;79;180;192:sn=38;2;180;111;216:sb=01;38;2;180;111;216:mh=38;2;180;111;216:or=01;38;2;224;91;91:*.tar=38;2;216;180;74:*.png=38;2;180;111;216:*.md=38;2;79;180;192'
+    set -g PRISM_THEME_OWN_EZA_COLORS 1
+else if test "$PRISM_THEME_OWN_EZA_COLORS" = 1; and test "$EZA_COLORS" = "$PRISM_THEME_LAST_EZA_COLORS"
+    set -gx EZA_COLORS 'di=01;38;2;95;135;216:ln=38;2;79;180;192:ex=01;38;2;92;184;92:uu=01;38;2;216;180;74:un=38;2;216;180;74:gn=38;2;92;184;92:tr=38;2;79;180;192:sn=38;2;180;111;216:sb=01;38;2;180;111;216:mh=38;2;180;111;216:or=01;38;2;224;91;91:*.tar=38;2;216;180;74:*.png=38;2;180;111;216:*.md=38;2;79;180;192'
+end
+set -g PRISM_THEME_LAST_EZA_COLORS "$EZA_COLORS"
+if not set -q BAT_THEME
+    set -gx BAT_THEME 'prism-dark'
+    set -g PRISM_THEME_OWN_BAT_THEME 1
+else if test "$PRISM_THEME_OWN_BAT_THEME" = 1; and test "$BAT_THEME" = "$PRISM_THEME_LAST_BAT_THEME"
+    set -gx BAT_THEME 'prism-dark'
+end
+set -g PRISM_THEME_LAST_BAT_THEME "$BAT_THEME"
+if not set -q FZF_DEFAULT_OPTS
+    set -gx FZF_DEFAULT_OPTS '--color=fg:#e5e5e5,bg:#121216,hl:#7aa2f0,fg+:#e5e5e5,bg+:#3a4a6a,hl+:#7aa2f0,info:#808082,border:#bbbbbc,prompt:#7aa2f0,pointer:#7aa2f0,marker:#5cb85c,spinner:#7aa2f0,header:#808082'
+    set -g PRISM_THEME_OWN_FZF_DEFAULT_OPTS 1
+else if test "$PRISM_THEME_OWN_FZF_DEFAULT_OPTS" = 1; and test "$FZF_DEFAULT_OPTS" = "$PRISM_THEME_LAST_FZF_DEFAULT_OPTS"
+    set -gx FZF_DEFAULT_OPTS '--color=fg:#e5e5e5,bg:#121216,hl:#7aa2f0,fg+:#e5e5e5,bg+:#3a4a6a,hl+:#7aa2f0,info:#808082,border:#bbbbbc,prompt:#7aa2f0,pointer:#7aa2f0,marker:#5cb85c,spinner:#7aa2f0,header:#808082'
+end
+set -g PRISM_THEME_LAST_FZF_DEFAULT_OPTS "$FZF_DEFAULT_OPTS"
+if not set -q GCC_COLORS
+    set -gx GCC_COLORS 'error=01;38;2;224;91;91:warning=01;38;2;216;180;74:note=01;38;2;79;180;192:caret=01;38;2;92;184;92:locus=01;38;2;229;229;229:quote=01;38;2;180;111;216'
+    set -g PRISM_THEME_OWN_GCC_COLORS 1
+else if test "$PRISM_THEME_OWN_GCC_COLORS" = 1; and test "$GCC_COLORS" = "$PRISM_THEME_LAST_GCC_COLORS"
+    set -gx GCC_COLORS 'error=01;38;2;224;91;91:warning=01;38;2;216;180;74:note=01;38;2;79;180;192:caret=01;38;2;92;184;92:locus=01;38;2;229;229;229:quote=01;38;2;180;111;216'
+end
+set -g PRISM_THEME_LAST_GCC_COLORS "$GCC_COLORS"
+# fish syntax highlighting colors
+if not set -q fish_color_normal
+    set -g fish_color_normal '#e5e5e5'
+    set -g PRISM_THEME_OWN_fish_color_normal 1
+else if test "$PRISM_THEME_OWN_fish_color_normal" = 1; and test "$fish_color_normal" = "$PRISM_THEME_LAST_fish_color_normal"
+    set -g fish_color_normal '#e5e5e5'
+end
+set -g PRISM_THEME_LAST_fish_color_normal "$fish_color_normal"
+if not set -q fish_color_command
+    set -g fish_color_command '#7aa2f0'
+    set -g PRISM_THEME_OWN_fish_color_command 1
+else if test "$PRISM_THEME_OWN_fish_color_command" = 1; and test "$fish_color_command" = "$PRISM_THEME_LAST_fish_color_command"
+    set -g fish_color_command '#7aa2f0'
+end
+set -g PRISM_THEME_LAST_fish_color_command "$fish_color_command"
+if not set -q fish_color_param
+    set -g fish_color_param '#e5e5e5'
+    set -g PRISM_THEME_OWN_fish_color_param 1
+else if test "$PRISM_THEME_OWN_fish_color_param" = 1; and test "$fish_color_param" = "$PRISM_THEME_LAST_fish_color_param"
+    set -g fish_color_param '#e5e5e5'
+end
+set -g PRISM_THEME_LAST_fish_color_param "$fish_color_param"
+if not set -q fish_color_comment
+    set -g fish_color_comment '#808082'
+    set -g PRISM_THEME_OWN_fish_color_comment 1
+else if test "$PRISM_THEME_OWN_fish_color_comment" = 1; and test "$fish_color_comment" = "$PRISM_THEME_LAST_fish_color_comment"
+    set -g fish_color_comment '#808082'
+end
+set -g PRISM_THEME_LAST_fish_color_comment "$fish_color_comment"
+if not set -q fish_color_error
+    set -g fish_color_error '#e05b5b'
+    set -g PRISM_THEME_OWN_fish_color_error 1
+else if test "$PRISM_THEME_OWN_fish_color_error" = 1; and test "$fish_color_error" = "$PRISM_THEME_LAST_fish_color_error"
+    set -g fish_color_error '#e05b5b'
+end
+set -g PRISM_THEME_LAST_fish_color_error "$fish_color_error"
+if not set -q fish_color_quote
+    set -g fish_color_quote '#d8b44a'
+    set -g PRISM_THEME_OWN_fish_color_quote 1
+else if test "$PRISM_THEME_OWN_fish_color_quote" = 1; and test "$fish_color_quote" = "$PRISM_THEME_LAST_fish_color_quote"
+    set -g fish_color_quote '#d8b44a'
+end
+set -g PRISM_THEME_LAST_fish_color_quote "$fish_color_quote"
+if not set -q fish_color_redirection
+    set -g fish_color_redirection '#b46fd8'
+    set -g PRISM_THEME_OWN_fish_color_redirection 1
+else if test "$PRISM_THEME_OWN_fish_color_redirection" = 1; and test "$fish_color_redirection" = "$PRISM_THEME_LAST_fish_color_redirection"
+    set -g fish_color_redirection '#b46fd8'
+end
+set -g PRISM_THEME_LAST_fish_color_redirection "$fish_color_redirection"
+if not set -q fish_color_autosuggestion
+    set -g fish_color_autosuggestion '#808082'
+    set -g PRISM_THEME_OWN_fish_color_autosuggestion 1
+else if test "$PRISM_THEME_OWN_fish_color_autosuggestion" = 1; and test "$fish_color_autosuggestion" = "$PRISM_THEME_LAST_fish_color_autosuggestion"
+    set -g fish_color_autosuggestion '#808082'
+end
+set -g PRISM_THEME_LAST_fish_color_autosuggestion "$fish_color_autosuggestion"
+if not set -q fish_color_operator
+    set -g fish_color_operator '#4fb4c0'
+    set -g PRISM_THEME_OWN_fish_color_operator 1
+else if test "$PRISM_THEME_OWN_fish_color_operator" = 1; and test "$fish_color_operator" = "$PRISM_THEME_LAST_fish_color_operator"
+    set -g fish_color_operator '#4fb4c0'
+end
+set -g PRISM_THEME_LAST_fish_color_operator "$fish_color_operator"
+if not set -q fish_color_escape
+    set -g fish_color_escape '#b46fd8'
+    set -g PRISM_THEME_OWN_fish_color_escape 1
+else if test "$PRISM_THEME_OWN_fish_color_escape" = 1; and test "$fish_color_escape" = "$PRISM_THEME_LAST_fish_color_escape"
+    set -g fish_color_escape '#b46fd8'
+end
+set -g PRISM_THEME_LAST_fish_color_escape "$fish_color_escape"
+if not set -q fish_color_cwd
+    set -g fish_color_cwd '#7aa2f0'
+    set -g PRISM_THEME_OWN_fish_color_cwd 1
+else if test "$PRISM_THEME_OWN_fish_color_cwd" = 1; and test "$fish_color_cwd" = "$PRISM_THEME_LAST_fish_color_cwd"
+    set -g fish_color_cwd '#7aa2f0'
+end
+set -g PRISM_THEME_LAST_fish_color_cwd "$fish_color_cwd"

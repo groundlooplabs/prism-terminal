@@ -1,0 +1,5 @@
+add_library(prism_pty STATIC src/process.cpp)
+add_library(prism::pty ALIAS prism_pty)
+target_include_directories(prism_pty PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+target_compile_features(prism_pty PUBLIC cxx_std_20)
+target_link_libraries(prism_pty PUBLIC prism_flags PRIVATE util)

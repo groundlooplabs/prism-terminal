@@ -1,0 +1,11 @@
+# LeakSanitizer suppressions for process-lifetime caches in external libraries.
+# Our own allocations are still checked by ASan/LSan.
+leak:libfontconfig
+leak:libexpat
+leak:libQt6Gui
+leak:libQt6Core
+leak:libQt6Quick
+leak:libGL
+leak:libgallium
+leak:libLLVM
+leak:libglib
