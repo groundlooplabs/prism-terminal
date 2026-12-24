@@ -3,7 +3,7 @@
 # release tarball URL and update sha256sums; for local builds place
 # prism-$pkgver.tar.gz next to this PKGBUILD.
 pkgname=prism
-pkgver=0.8.1
+pkgver=0.8.2
 pkgrel=1
 pkgdesc="GPU-rendered terminal emulator with live shell and theme integration"
 arch=('x86_64' 'aarch64')

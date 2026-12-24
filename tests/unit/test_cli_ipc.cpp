@@ -59,7 +59,7 @@ CliOptions parse(std::vector<std::string> args) {
 }  // namespace
 
 TEST_CASE("CLI: help, version and option parsing", "[cli]") {
-  REQUIRE(prism_version() == "0.8.1");
+  REQUIRE(prism_version() == "0.8.2");
   const QString help = cli_help_text();
   REQUIRE(help.contains("--profile <name>"));
   REQUIRE(help.contains("-e, --command"));

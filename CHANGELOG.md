@@ -6,6 +6,8 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.8.2]
+
 ### Added
 - Copying to the clipboard shows a brief "Copied to clipboard" message in the
   pane, including when a program sets the clipboard through OSC 52.
@@ -14,6 +16,10 @@ All notable changes to Prism are documented here. Format follows
 - Touchpad scrolling follows the finger instead of moving at least three lines
   per event. Applications with mouse reporting and alternate-screen programs
   also receive one step per line, and horizontal swipes no longer scroll down.
+
+### Removed
+- openSUSE Tumbleweed packages: inconsistent package versions in its rolling
+  repositories blocked the release builds.
 
 ## [0.8.1]
 
