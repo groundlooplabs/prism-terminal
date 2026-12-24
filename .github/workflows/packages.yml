@@ -31,7 +31,6 @@ jobs:
           - { label: ubuntu26.04, image: 'ubuntu:26.04', kind: deb }
           - { label: fedora43, image: 'fedora:43', kind: rpm }
           - { label: fedora44, image: 'fedora:44', kind: rpm }
-          - { label: opensuse-tumbleweed, image: 'opensuse/tumbleweed', kind: rpm }
           - { label: arch, image: 'archlinux:latest', kind: arch }
     steps:
       - uses: actions/checkout@v4

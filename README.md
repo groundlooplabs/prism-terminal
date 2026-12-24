@@ -324,7 +324,6 @@ Download the one for your distribution, then:
 ```sh
 sudo apt install ./prism-*.deb        # Debian 13, Ubuntu 26.04
 sudo dnf install ./prism-*.rpm        # Fedora
-sudo zypper install --allow-unsigned-rpm ./prism-*.rpm   # openSUSE Tumbleweed
 sudo pacman -U ./prism-*.pkg.tar.zst  # Arch
 ```
 

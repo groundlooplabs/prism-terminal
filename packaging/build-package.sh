@@ -35,11 +35,7 @@ case "$kind" in
     args+=(-G DEB -D "CPACK_DEBIAN_PACKAGE_DEPENDS=qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-templates, qml6-module-qtquick-window, qml6-module-qtqml-workerscript, qt6-wayland")
     ;;
   rpm)
-    case "$label" in
-      opensuse*) requires="qt6-declarative-imports, qt6-wayland" ;;
-      *) requires="qt6-qtdeclarative, qt6-qtwayland" ;;
-    esac
-    args+=(-G RPM -D "CPACK_RPM_PACKAGE_REQUIRES=$requires")
+    args+=(-G RPM -D "CPACK_RPM_PACKAGE_REQUIRES=qt6-qtdeclarative, qt6-qtwayland")
     ;;
   *) echo "unknown package kind: $kind" >&2; exit 2 ;;
 esac

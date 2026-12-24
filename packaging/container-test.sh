@@ -12,12 +12,7 @@ case "$1" in
     retry apt-get install -y --no-install-recommends ./dist/*.deb
     ;;
   rpm)
-    if command -v zypper >/dev/null; then
-      retry zypper --non-interactive refresh
-      retry zypper --non-interactive install --no-recommends --allow-unsigned-rpm ./dist/*.rpm
-    else
-      retry dnf install -y --setopt=install_weak_deps=False ./dist/*.rpm
-    fi
+    retry dnf install -y --setopt=install_weak_deps=False ./dist/*.rpm
     ;;
   arch)
     retry pacman -Syu --noconfirm
