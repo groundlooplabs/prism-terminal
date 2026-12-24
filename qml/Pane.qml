@@ -103,6 +103,60 @@ Item {
         }
     }
 
+    // Copy confirmation: shown briefly after this pane's session writes the
+    // clipboard. It takes no input, so the terminal below stays usable.
+    Rectangle {
+        id: copyToast
+        objectName: "copyToast_" + pane.sessionId
+        property bool shown: false
+        function show(text) {
+            if (text.length === 0) return
+            shown = true
+            copyToastTimer.restart()
+        }
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: "Copied to clipboard"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        // Stay clear of the shell's undo-close toast.
+        anchors.bottomMargin: (typeof workspace !== "undefined" && workspace && workspace.canUndoClosePane) ? 64 : 18
+        width: Math.min(copyToastLabel.implicitWidth + 28, parent.width - 16)
+        height: 32
+        radius: 10
+        z: 7
+        color: app.themeSurface
+        border.color: app.themeUiBorder
+        opacity: shown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            NumberAnimation { duration: (Motion.revision, Motion.duration("fast")); easing.type: Motion.easingType("enter") }
+        }
+
+        Text {
+            id: copyToastLabel
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - 16)
+            text: "Copied to clipboard"
+            color: app.themeUiFg
+            font.pixelSize: 12
+            elide: Text.ElideRight
+        }
+
+        Timer {
+            id: copyToastTimer
+            interval: 1500
+            onTriggered: copyToast.shown = false
+        }
+    }
+    Connections {
+        target: pane.paneSession
+        function onTextCopied(text) { copyToast.show(text) }
+        // OSC 52 writes by programs; "p" and "s" are the primary selection.
+        function onClipboardWritten(selection, text) {
+            if (selection !== "p" && selection !== "s") copyToast.show(text)
+        }
+    }
+
     // Scrollback scrollbar: slim thumb at the right edge, shown while the
     // pane has history (hidden on the alternate screen). Dragging scrolls
     // the session viewport; wheel/highlight behavior is unchanged.

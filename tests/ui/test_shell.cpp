@@ -510,6 +510,39 @@ TEST_CASE("Shell: search bar and divider drag", "[shell][ui][search]") {
       [&] { return f.workspace.dividers()[0].toMap().value("ratio").toDouble() > 0.55; }));
 }
 
+TEST_CASE("Shell: copying shows a confirmation toast that hides again", "[shell][ui][clipboard]") {
+  // After a line of input the script writes the primary selection, then the
+  // clipboard ("osc") via OSC 52.
+  ShellFixture f(
+      "printf 'copyme\\n'; read a; printf '\\033]52;p;cHJpbQ==\\007primary\\n'; "
+      "read b; printf '\\033]52;c;b3Nj\\007'; read z");
+  Session* s = f.workspace.activeSession();
+  REQUIRE(wait_until([&] { return snapshot_text(s).find("copyme") != std::string::npos; }));
+  QQuickItem* toast = f.item("copyToast_1");
+  REQUIRE(toast != nullptr);
+  REQUIRE_FALSE(toast->isVisible());
+
+  // Copying without a selection confirms nothing.
+  f.keyClick(Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+  pump(100);
+  REQUIRE_FALSE(toast->isVisible());
+
+  const std::uint64_t line = s->snapshot()->first_view_line;
+  s->setSelection(SelectionMode::Char, line, 0, line, 5);
+  f.keyClick(Qt::Key_C, Qt::ControlModifier | Qt::ShiftModifier);
+  REQUIRE(wait_until([&] { return toast->isVisible(); }));
+  REQUIRE(QGuiApplication::clipboard()->text() == "copyme");
+  REQUIRE(wait_until([&] { return !toast->isVisible(); }, 4000));
+
+  s->write("\n");
+  REQUIRE(wait_until([&] { return snapshot_text(s).find("primary") != std::string::npos; }));
+  pump(100);
+  REQUIRE_FALSE(toast->isVisible());
+  s->write("\n");
+  REQUIRE(wait_until([&] { return toast->isVisible(); }));
+  REQUIRE(s->lastCopiedText() == "osc");
+}
+
 TEST_CASE("Shell: multi-line paste confirmation overlay and clipboard", "[shell][ui][clipboard]") {
   ShellFixture f("read a; printf 'A:%s\\n' \"$a\"; read b; printf 'B:%s\\n' \"$b\"; read z");
   REQUIRE(wait_until([&] { return f.workspace.activeSession()->snapshot() != nullptr; }));

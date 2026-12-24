@@ -6,6 +6,10 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+### Added
+- Copying to the clipboard shows a brief "Copied to clipboard" message in the
+  pane, including when a program sets the clipboard through OSC 52.
+
 ### Fixed
 - Touchpad scrolling follows the finger instead of moving at least three lines
   per event. Applications with mouse reporting and alternate-screen programs
