@@ -480,7 +480,9 @@ them without locking.
   target stepped by a 12ms timer (one line per tick), giving smooth scrollback
   motion; `setSmoothScroll(false)` (or Motion reduce-motion through the Pane
   binding) flushes the remaining delta immediately and makes future wheels
-  immediate. Cursor glide is intentionally omitted (optional in plan).
+  immediate. Touchpad pixel deltas bypass the animation and scroll one line per
+  cell height; fractions of a line carry over between events. Cursor
+  glide is intentionally omitted (optional in plan).
 - Animation state tests observe intermediate opacity/scale/width/color values
   with slowed Motion speed and verify reduce-motion snapping. The perf guard
   is a 2000-frame motion-math microbenchmark (<1ms average per frame); GPU

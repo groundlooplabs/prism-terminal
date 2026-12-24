@@ -264,6 +264,7 @@ void TerminalView::setSession(session::Session* session) {
     QObject::disconnect(session_, nullptr, this, nullptr);
   }
   smooth_scroll_remaining_ = 0;
+  wheel_remainder_ = QPointF();
   if (smooth_scroll_timer_ != nullptr) smooth_scroll_timer_->stop();
   session_ = session;
   if (session_) {
@@ -1532,50 +1533,77 @@ void TerminalView::wheelEvent(QWheelEvent* event) {
     event->ignore();
     return;
   }
-  const QPoint delta = event->angleDelta();
-  const int steps =
-      delta.y() != 0 ? (delta.y() > 0 ? 1 : -1) : (event->pixelDelta().y() > 0 ? 1 : -1);
-  const int count = std::max(1, std::abs(delta.y()) / 120);
-  const bool shift = event->modifiers().testFlag(Qt::ShiftModifier);
+  event->accept();
+  if (event->phase() == Qt::ScrollBegin) wheel_remainder_ = QPointF();
 
+  // Touchpads report pixel deltas in many small events: follow the finger, one
+  // line per cell height. Mouse wheels report 120 angle units per notch. Qt
+  // documents pixelDelta as unreliable on X11, so only angles are used there.
+  const qreal cell_height = cellHeight();
+  const bool pixels = !event->pixelDelta().isNull() && cell_height > 0.0 &&
+                      QGuiApplication::platformName() != QLatin1String("xcb");
+  const QPointF delta =
+      pixels ? QPointF(event->pixelDelta()) / cell_height : QPointF(event->angleDelta()) / 120.0;
+  const bool horizontal = std::abs(delta.x()) > std::abs(delta.y());
+
+  // Adds this event to the axis remainder and returns the whole steps reached.
+  const auto take_steps = [&](qreal amount) {
+    qreal& remainder = horizontal ? wheel_remainder_.rx() : wheel_remainder_.ry();
+    if (remainder * amount < 0.0) remainder = 0.0;  // direction change
+    remainder += amount;
+    const int whole = static_cast<int>(remainder);
+    remainder -= whole;
+    return whole;
+  };
+
+  const bool shift = event->modifiers().testFlag(Qt::ShiftModifier);
   if (is_mouse_reporting(snapshot_) && !shift) {
+    const int steps = take_steps(horizontal ? delta.x() : delta.y());
     const QPoint cell = cellAt(event->position());
-    for (int i = 0; i < count; ++i) {
-      vtcore::MouseInput in;
-      in.type = vtcore::MouseEventType::Wheel;
-      if (delta.x() != 0 && delta.y() == 0) {
-        in.button =
-            delta.x() > 0 ? vtcore::MouseButton::WheelRight : vtcore::MouseButton::WheelLeft;
-      } else {
-        in.button = steps > 0 ? vtcore::MouseButton::WheelUp : vtcore::MouseButton::WheelDown;
-      }
-      in.col = cell.x() + 1;
-      in.row = cell.y() + 1;
-      fill_mouse_mods(in, event->modifiers());
+    vtcore::MouseInput in;
+    in.type = vtcore::MouseEventType::Wheel;
+    if (horizontal) {
+      in.button = steps > 0 ? vtcore::MouseButton::WheelRight : vtcore::MouseButton::WheelLeft;
+    } else {
+      in.button = steps > 0 ? vtcore::MouseButton::WheelUp : vtcore::MouseButton::WheelDown;
+    }
+    in.col = cell.x() + 1;
+    in.row = cell.y() + 1;
+    fill_mouse_mods(in, event->modifiers());
+    for (int i = 0; i < std::abs(steps); ++i) {
       const std::string bytes = vtcore::encode_mouse(snapshot_->modes, in);
       if (!bytes.empty()) {
         session_->write(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())));
       }
     }
-    event->accept();
     return;
   }
+
+  if (horizontal) return;
 
   if (snapshot_->modes.alt_screen) {
     // Alternate screen without mouse reporting: wheel sends cursor keys.
-    vtcore::Modes modes = snapshot_->modes;
-    for (int i = 0; i < count; ++i) {
-      vtcore::KeyInput in;
-      in.key = steps > 0 ? vtcore::Key::Up : vtcore::Key::Down;
-      const std::string bytes = vtcore::encode_key(in, modes);
+    const int steps = take_steps(delta.y());
+    vtcore::KeyInput in;
+    in.key = steps > 0 ? vtcore::Key::Up : vtcore::Key::Down;
+    for (int i = 0; i < std::abs(steps); ++i) {
+      const std::string bytes = vtcore::encode_key(in, snapshot_->modes);
       session_->write(QByteArray(bytes.data(), static_cast<qsizetype>(bytes.size())));
     }
-    event->accept();
     return;
   }
 
-  smoothScrollBy(steps * count * 3);
-  event->accept();
+  if (pixels) {
+    // Already continuous; animating it would lag behind the finger.
+    const int lines = take_steps(delta.y());
+    if (lines != 0) {
+      smooth_scroll_remaining_ = 0;
+      session_->scrollBy(lines);
+    }
+    return;
+  }
+  constexpr qreal kLinesPerNotch = 3.0;
+  smoothScrollBy(take_steps(delta.y() * kLinesPerNotch));
 }
 
 void TerminalView::focusInEvent(QFocusEvent* event) {

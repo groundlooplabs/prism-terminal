@@ -17,6 +17,7 @@
 #include <QThread>
 #include <QWheelEvent>
 
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -581,6 +582,45 @@ TEST_CASE("TerminalView: mouse reporting and wheel scrolling", "[ui][mouse]") {
     f.session.write("exit\n");
     REQUIRE(wait_until([&] { return f.exited; }));
   }
+}
+
+TEST_CASE("TerminalView: small touchpad deltas accumulate into lines", "[ui][mouse]") {
+  ViewFixture f(5, 24);
+  const std::string script =
+      "i=0; while [ $i -lt 30 ]; do printf 'line%02d\\n' $i; i=$((i+1)); done; read x";
+  f.start(script);
+  REQUIRE(wait_until([&] { return f.text_contains("line29"); }));
+  REQUIRE(wait_until([&] { return f.session.snapshot()->scrollback_lines >= 24; }));
+  f.tv->setSmoothScroll(false);
+  const QPointF pos = f.cell_center(1, 1);
+  const auto scroll = [&](QPoint pixels, QPoint angle) {
+    QWheelEvent e(pos, pos, pixels, angle, Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
+    QCoreApplication::sendEvent(f.tv, &e);
+  };
+  // Lets any (wrong) extra scrolling arrive before checking the offset.
+  const auto settled_offset = [&] {
+    wait_until([] { return false; }, 200);
+    return static_cast<int>(f.session.snapshot()->scroll_offset);
+  };
+
+  SECTION("pixel deltas scroll one line per cell height") {
+    const int count = static_cast<int>(std::ceil(4.5 * f.tv->cellHeight()));
+    for (int i = 0; i < count; ++i) scroll(QPoint(0, 1), QPoint(0, 12));
+    REQUIRE(settled_offset() == 4);
+  }
+  SECTION("high-resolution wheel deltas add up to one notch") {
+    for (int i = 0; i < 8; ++i) scroll(QPoint(), QPoint(0, 15));
+    REQUIRE(settled_offset() == 3);
+  }
+  SECTION("horizontal and empty events do not scroll") {
+    scroll(QPoint(0, 0), QPoint(0, 120));
+    REQUIRE(settled_offset() == 3);
+    scroll(QPoint(-50, 0), QPoint(-600, 0));
+    scroll(QPoint(), QPoint());
+    REQUIRE(settled_offset() == 3);
+  }
+  f.session.write("exit\n");
+  REQUIRE(wait_until([&] { return f.exited; }));
 }
 
 TEST_CASE("TerminalView: geometry drives terminal resize", "[ui][resize]") {

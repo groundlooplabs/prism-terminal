@@ -6,6 +6,11 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- Touchpad scrolling follows the finger instead of moving at least three lines
+  per event. Applications with mouse reporting and alternate-screen programs
+  also receive one step per line, and horizontal swipes no longer scroll down.
+
 ## [0.8.1]
 
 ### Fixed

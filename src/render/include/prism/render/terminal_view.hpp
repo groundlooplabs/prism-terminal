@@ -208,6 +208,8 @@ class TerminalView : public QQuickItem {
   bool smooth_scroll_ = true;
   QTimer* smooth_scroll_timer_ = nullptr;
   int smooth_scroll_remaining_ = 0;
+  /// Fraction of a wheel step not yet applied, per axis.
+  QPointF wheel_remainder_;
 
   QColor foreground_{0xe5, 0xe5, 0xe5};
   QColor background_{0x12, 0x12, 0x16};
