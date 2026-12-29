@@ -582,14 +582,32 @@ QString Workspace::activeTitle() const {
 // Tab commands
 // ---------------------------------------------------------------------------
 
-int Workspace::newTab() {
+int Workspace::newTab() { return addTab({}); }
+
+int Workspace::newSerialTab(std::shared_ptr<pty::SerialPort> port) {
+  if (!port) return -1;
+  return addTab([port](Session* session) { session->startSerial(port, 24, 80); });
+}
+
+int Workspace::newSshTab(const SshProfile& connection, const QString& ssh_path) {
+  return addTab([&](Session* session) { session->startSsh(connection, ssh_path, 24, 80); });
+}
+
+int Workspace::addTab(const std::function<void(Session*)>& start) {
   const std::uint32_t sid = next_session_id_++;
   const std::uint32_t tab_id = next_tab_id_++;
   Tab tab;
   tab.tab_id = tab_id;
   tab.tree = layout::Tree(sid);
   tabs_.push_back(std::move(tab));
-  createSession(sid, default_profile_);
+  if (start) {
+    auto* session = new Session(this);
+    sessions_[sid] = session;
+    session->setTerminalSettings(terminal_settings_);
+    start(session);
+  } else {
+    createSession(sid, default_profile_);
+  }
   hookSession(sessions_[sid], sid, tab_id);
   active_ = static_cast<int>(tabs_.size()) - 1;
   tabs_[static_cast<std::size_t>(active_)].bell = false;
@@ -939,15 +957,30 @@ bool Workspace::adoptTab(TabHandle&& handle) {
 QJsonObject Workspace::saveState() const {
   QJsonObject root;
   root["version"] = 1;
-  root["activeTab"] = active_;
+  int active = active_;
   QJsonArray tabs_arr;
-  for (const Tab& tab : tabs_) {
+  for (std::size_t i = 0; i < tabs_.size(); ++i) {
+    const Tab& tab = tabs_[i];
+    // Serial and ssh connections are not reopened at launch, and nothing about
+    // them belongs on disk: leave their panes out (a copy of the tree is
+    // pruned) and skip tabs that had nothing else.
+    auto tree = layout::Tree::from_json(tab.tree.to_json(), nullptr);
+    if (!tree) continue;
+    for (const layout::NodeId leaf : tab.tree.leaves()) {
+      const Session* session = sessionById(tab.tree.session(leaf));
+      if (session == nullptr || !(session->isSerial() || session->isSsh())) continue;
+      tree->close_permanent(tree->leaf_for_session(tab.tree.session(leaf)));
+    }
+    if (tree->empty()) {
+      if (static_cast<int>(i) < active_) --active;
+      continue;
+    }
     QJsonObject t;
     t["title"] = QString::fromStdString(tab.custom_title);
-    t["tree"] = QString::fromStdString(tab.tree.to_json());
+    t["tree"] = QString::fromStdString(tree->to_json());
     QJsonObject cwds;
-    for (const layout::NodeId leaf : tab.tree.leaves()) {
-      const std::uint32_t sid = tab.tree.session(leaf);
+    for (const layout::NodeId leaf : tree->leaves()) {
+      const std::uint32_t sid = tree->session(leaf);
       const Session* session = sessionById(sid);
       if (session != nullptr && !session->cwd().isEmpty()) {
         cwds[QString::number(sid)] = session->cwd();
@@ -957,6 +990,7 @@ QJsonObject Workspace::saveState() const {
     tabs_arr.append(t);
   }
   root["tabs"] = tabs_arr;
+  root["activeTab"] = std::min(active, static_cast<int>(tabs_arr.size()) - 1);
   return root;
 }
 

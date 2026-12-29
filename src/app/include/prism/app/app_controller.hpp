@@ -6,10 +6,13 @@
 #include <QColor>
 #include <QObject>
 #include <QPointer>
+#include <QSize>
 #include <QString>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QWindow>
 
+#include <algorithm>
 #include <optional>
 #include <vector>
 
@@ -74,6 +77,14 @@ class AppController : public QObject {
   Q_PROPERTY(int windowCornerRadius READ windowCornerRadius NOTIFY appearanceChanged)
   Q_PROPERTY(QString decorationMode READ decorationMode NOTIFY appearanceChanged)
   Q_PROPERTY(prism::app::SettingsController* settings READ settings CONSTANT)
+  Q_PROPERTY(bool serialDialogOpen READ serialDialogOpen NOTIFY serialDialogOpenChanged)
+  /// The workspace of the window last used; commands apply to it.
+  Q_PROPERTY(prism::session::Workspace* currentWorkspace READ currentWorkspace NOTIFY
+                 currentWorkspaceChanged)
+  /// The workspace whose window shows the open dialog or overlay.
+  Q_PROPERTY(prism::session::Workspace* overlayWorkspace READ overlayWorkspace NOTIFY
+                 overlayWorkspaceChanged)
+  Q_PROPERTY(bool sshDialogOpen READ sshDialogOpen NOTIFY sshDialogOpenChanged)
   Q_PROPERTY(bool settingsOpen READ settingsOpen WRITE setSettingsOpen NOTIFY settingsOpenChanged)
 
  public:
@@ -81,6 +92,14 @@ class AppController : public QObject {
   ~AppController() override;
 
   session::Workspace* workspace() const { return workspace_; }
+  session::Workspace* currentWorkspace() const {
+    return current_ != nullptr ? current_.data() : workspace_;
+  }
+  session::Workspace* overlayWorkspace() const {
+    return overlay_workspace_ != nullptr ? overlay_workspace_.data() : workspace_;
+  }
+  /// Every window's workspace, the primary one first (even without a window).
+  std::vector<session::Workspace*> workspaces() const;
 
   config::Keybindings& keybindings() { return keybindings_; }
   const config::Keybindings& keybindings() const { return keybindings_; }
@@ -122,7 +141,10 @@ class AppController : public QObject {
   QColor themeSurfaceActive() const { return theme_surface_active_; }
   QColor themeAccentTint() const { return theme_accent_tint_; }
   QString terminalFontFamily() const { return terminal_font_family_; }
-  qreal terminalFontSize() const { return terminal_font_size_; }
+  /// Configured size plus the view.zoom* offset (not saved to the config).
+  qreal terminalFontSize() const {
+    return std::clamp<qreal>(terminal_font_size_ + font_zoom_, 6.0, 72.0);
+  }
   qreal terminalLineHeight() const { return terminal_line_height_; }
   bool terminalLigatures() const { return terminal_ligatures_; }
   qreal terminalPadding() const { return terminal_padding_; }
@@ -138,6 +160,12 @@ class AppController : public QObject {
   bool windowBlur() const { return window_blur_; }
   int windowCornerRadius() const { return window_corner_radius_; }
   QString decorationMode() const;
+
+  // ------------------------------------------------------------ window state
+  /// Remember the window size and maximized state in `path` (JSON): loads it
+  /// now, for windows created afterwards, and saves it when a window closes.
+  void setWindowStatePath(const QString& path);
+  void saveWindowState() const;
 
   /// Settings GUI backend (optional; null when no settings UI is attached).
   SettingsController* settings() const { return settings_controller_; }
@@ -175,6 +203,42 @@ class AppController : public QObject {
   Q_INVOKABLE void openSearch();
   Q_INVOKABLE void closeSearch();
 
+  // ------------------------------------------------------------------ serial
+  bool serialDialogOpen() const { return serial_dialog_open_; }
+  void setSerialDialogOpen(bool open);
+  Q_INVOKABLE void openSerialDialog() { setSerialDialogOpen(true); }
+  Q_INVOKABLE void closeSerialDialog() { setSerialDialogOpen(false); }
+  /// Detected ports as {device, description} maps.
+  Q_INVOKABLE QVariantList serialPorts() const;
+  /// Dialog values: the last successful connection, else the defaults.
+  Q_INVOKABLE QVariantMap serialDefaults() const;
+  /// Open the port described by `settings` (keys as in serialDefaults()) in a
+  /// new tab. Returns an empty string, or the reason it failed.
+  Q_INVOKABLE QString connectSerial(const QVariantMap& settings);
+  /// Remember the last successful connection in `path` (JSON).
+  void setSerialStatePath(const QString& path);
+
+  // --------------------------------------------------------------------- ssh
+  bool sshDialogOpen() const { return ssh_dialog_open_; }
+  void setSshDialogOpen(bool open);
+  Q_INVOKABLE void openSshDialog() { setSshDialogOpen(true); }
+  Q_INVOKABLE void closeSshDialog() { setSshDialogOpen(false); }
+  /// Saved connections, then ~/.ssh/config aliases (fromConfig = true), as
+  /// maps with the keys name, host, user, port, identity, jump, forwardAgent,
+  /// remoteClipboard, fromConfig and target.
+  Q_INVOKABLE QVariantList sshConnections() const;
+  /// Why the saved connections cannot be loaded, or an empty string.
+  Q_INVOKABLE QString sshStoreError() const;
+  /// Save `connection`, replacing the entry named `previousName` if any.
+  /// Returns an empty string, or the reason it failed.
+  Q_INVOKABLE QString saveSshConnection(const QVariantMap& connection, const QString& previousName);
+  Q_INVOKABLE QString deleteSshConnection(const QString& name);
+  /// Open `connection` in a new tab without saving anything.
+  Q_INVOKABLE QString connectSsh(const QVariantMap& connection);
+  /// Where saved connections live, and the directory holding ssh's config.
+  void setSshStatePath(const QString& path) { ssh_state_path_ = path; }
+  void setSshConfigDir(const QString& dir) { ssh_config_dir_ = dir; }
+
   // ------------------------------------------------------- clipboard / paste
   bool confirmMultilinePaste() const { return confirm_multiline_paste_; }
   void setConfirmMultilinePaste(bool enabled);
@@ -191,7 +255,7 @@ class AppController : public QObject {
   QQuickView* createWindowForWorkspace(session::Workspace* ws, bool show);
   /// Open a new window with a fresh workspace and one terminal tab.
   Q_INVOKABLE QWindow* openWindow();
-  /// Detach tab `tabIndex` of the primary workspace into a new window (T3.5).
+  /// Detach tab `tabIndex` of the current workspace into a new window (T3.5).
   Q_INVOKABLE void detachTabToNewWindow(int tabIndex);
   Q_INVOKABLE int windowCount() const;
   QList<QQuickView*> windows() const;
@@ -212,6 +276,10 @@ class AppController : public QObject {
   void appearanceChanged();
   void terminalSettingsChanged();
   void settingsOpenChanged();
+  void serialDialogOpenChanged();
+  void sshDialogOpenChanged();
+  void currentWorkspaceChanged();
+  void overlayWorkspaceChanged();
 
  private:
   struct WindowEntry {
@@ -220,9 +288,22 @@ class AppController : public QObject {
     QQuickView* raw = nullptr;
   };
   void clearPendingChords();
+  void setCurrentWorkspace(session::Workspace* ws);
+  /// Move the overlays to the current window, closing any open in another one.
+  void claimOverlay();
+  bool overlayIsCurrent() const { return overlayWorkspace() == currentWorkspace(); }
+  /// A workspace for a new window, configured like the primary one.
+  session::Workspace* newWindowWorkspace();
   void applyWindowEffectsToAll();
+  /// Step the terminal font size by `step` points; 0 restores the configured one.
+  void zoomFont(int step);
+  void trackWindowGeometry(const QWindow* window);
 
   session::Workspace* workspace_ = nullptr;
+  QPointer<session::Workspace> current_;
+  QPointer<session::Workspace> overlay_workspace_;
+  /// Where a paste awaiting confirmation goes, whatever gets focus meanwhile.
+  QPointer<session::Session> paste_target_;
   config::Keybindings keybindings_;
   QTimer* chord_timer_ = nullptr;
   int chord_timeout_ms_ = 2000;
@@ -252,6 +333,7 @@ class AppController : public QObject {
   QColor theme_accent_tint_{0x2a, 0x35, 0x50};
   QString terminal_font_family_ = QStringLiteral("monospace");
   qreal terminal_font_size_ = 14.0;
+  qreal font_zoom_ = 0.0;
   qreal terminal_line_height_ = 1.15;
   bool terminal_ligatures_ = true;
   qreal terminal_padding_ = 10.0;
@@ -265,6 +347,15 @@ class AppController : public QObject {
   qreal ui_scale_ = 1.0;
   bool window_blur_ = false;
   int window_corner_radius_ = 10;
+  QString window_state_path_;
+  bool serial_dialog_open_ = false;
+  QString serial_state_path_;
+  QVariantMap serial_last_;
+  bool ssh_dialog_open_ = false;
+  QString ssh_state_path_;
+  QString ssh_config_dir_;
+  QSize window_size_{960, 600};
+  bool window_maximized_ = false;
   SettingsController* settings_controller_ = nullptr;
   bool settings_open_ = false;
   std::vector<WindowEntry> windows_;

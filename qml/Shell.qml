@@ -12,6 +12,9 @@ Item {
     Accessible.role: Accessible.Application
     Accessible.name: "Prism terminal"
     property var ws: workspace
+    // Dialogs and overlays appear only in the window they were opened from.
+    readonly property bool ownsOverlay: app.overlayWorkspace === ws
+    onOwnsOverlayChanged: searchBar.visible = app.searchOpen && ownsOverlay
     signal closeSearchRequested()
 
     // Whole-UI scale (appearance.ui_scale): every child is hosted in a
@@ -68,6 +71,16 @@ Item {
                 id: splitView
                 anchors.fill: parent
                 workspace: root.ws
+            }
+
+            // With no tabs there is no TerminalView to paint the background,
+            // and the window itself is transparent.
+            Rectangle {
+                objectName: "emptyStateBackground"
+                anchors.fill: parent
+                visible: root.ws ? root.ws.tabCount === 0 : true
+                color: Qt.rgba(app.themeBackground.r, app.themeBackground.g,
+                               app.themeBackground.b, app.backgroundOpacity)
             }
 
             // Empty state: shown when the workspace has no tabs at all.
@@ -281,14 +294,14 @@ Item {
         id: palette
         anchors.fill: parent
         appController: app
-        visible: app.paletteOpen
+        visible: app.paletteOpen && root.ownsOverlay
         onCloseRequested: app.closePalette()
     }
 
     // Dim the terminal behind the paste confirmation so it reads as modal.
     Rectangle {
         anchors.fill: parent
-        visible: app.hasPendingPaste
+        visible: app.hasPendingPaste && root.ownsOverlay
         color: "#000000"
         opacity: 0.35
         z: 119
@@ -302,7 +315,7 @@ Item {
         width: 440
         height: 236
         z: 120
-        visible: app.hasPendingPaste
+        visible: app.hasPendingPaste && root.ownsOverlay
 
         Rectangle {
             anchors.fill: parent
@@ -462,10 +475,23 @@ Item {
         }
     }
 
+    SerialDialog {
+        id: serialDialog
+        anchors.fill: parent
+        appController: app
+        visible: app.serialDialogOpen && root.ownsOverlay
+    }
+
+    SshDialog {
+        anchors.fill: parent
+        appController: app
+        visible: app.sshDialogOpen && root.ownsOverlay
+    }
+
     SettingsPanel {
         id: settingsPanel
         anchors.fill: parent
-        visible: app.settingsOpen
+        visible: app.settingsOpen && root.ownsOverlay
         settingsController: app.settings
         onCloseRequested: app.closeSettings()
     }
@@ -473,14 +499,14 @@ Item {
     Connections {
         target: app
         function onSearchOpenChanged() {
-            searchBar.visible = app.searchOpen
+            searchBar.visible = app.searchOpen && root.ownsOverlay
         }
     }
 
     Connections {
         target: app
         function onWindowCloseRequested() {
-            if (root.Window.window) root.Window.window.close()
+            if (app.currentWorkspace === root.ws && root.Window.window) root.Window.window.close()
         }
     }
 }

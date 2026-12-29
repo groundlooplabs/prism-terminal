@@ -12,12 +12,15 @@
 #include <QObject>
 #include <QString>
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 
 #include "prism/pty/process.hpp"
+#include "prism/pty/serial.hpp"
 #include "prism/session/selection.hpp"
 #include "prism/session/snapshot.hpp"
+#include "prism/session/ssh.hpp"
 #include "prism/theme/theme.hpp"
 #include "prism/vtcore/terminal.hpp"
 
@@ -49,6 +52,13 @@ class Session : public QObject {
   Q_PROPERTY(QString title READ title NOTIFY titleChanged)
   Q_PROPERTY(QString cwd READ cwd NOTIFY cwdChanged)
   Q_PROPERTY(bool running READ isRunning NOTIFY runningChanged)
+  Q_PROPERTY(bool serial READ isSerial CONSTANT)
+  Q_PROPERTY(QString serialSummary READ serialSummary CONSTANT)
+  Q_PROPERTY(bool ssh READ isSsh CONSTANT)
+  Q_PROPERTY(QString sshSummary READ sshSummary CONSTANT)
+  Q_PROPERTY(bool agentForwarded READ agentForwarded CONSTANT)
+  /// A lost serial line is being retried.
+  Q_PROPERTY(bool waiting READ isWaiting NOTIFY runningChanged)
   Q_PROPERTY(int rows READ rows NOTIFY sizeChanged)
   Q_PROPERTY(int cols READ cols NOTIFY sizeChanged)
   Q_PROPERTY(int searchTotal READ searchTotal NOTIFY searchStateChanged)
@@ -69,6 +79,26 @@ class Session : public QObject {
   /// Spawn `profile` on the worker thread with an initial terminal size.
   /// Returns immediately; observe isRunning()/snapshotReady().
   void start(const pty::Profile& profile, int rows, int cols);
+  /// Attach an already opened serial port instead of spawning a process.
+  void startSerial(std::shared_ptr<pty::SerialPort> port, int rows, int cols);
+  bool isSerial() const { return serial_; }
+  /// Run the ssh client for `connection` (see ssh_launch()), without shell
+  /// integration. The remote end is untrusted: its working directory reports
+  /// are ignored and it cannot read the clipboard.
+  void startSsh(const SshProfile& connection, const QString& ssh_path, int rows, int cols);
+  bool isSsh() const { return ssh_; }
+  QString sshSummary() const { return ssh_summary_; }
+  bool agentForwarded() const { return agent_forwarded_; }
+  bool isWaiting() const { return waiting_; }
+  /// e.g. "/dev/ttyUSB0 \u00b7 115200 8N1".
+  QString serialSummary() const { return serial_summary_; }
+  /// Reopen the serial port or rerun ssh; a no-op for shells or when connected.
+  Q_INVOKABLE void reconnect();
+  /// Close the serial port or hang up ssh; the scrollback stays.
+  Q_INVOKABLE void disconnectSerial();
+  /// Disconnect when connected or retrying, otherwise reconnect.
+  Q_INVOKABLE void toggleConnection();
+  Q_INVOKABLE void sendBreak();
   /// Ask the child to terminate (SIGTERM by default).
   void stop(int signal = 15);
   /// Configure shell integration/theme used when start() spawns the shell.
@@ -136,7 +166,7 @@ class Session : public QObject {
 
   // ------------------------------------------------------------- OSC 52 etc
   void setOsc52Policy(Osc52Policy policy) {
-    osc52_policy_ = policy;
+    osc52_policy_ = std::min(policy, osc52_limit_);
     queueOsc52Policy();
   }
   Osc52Policy osc52Policy() const { return osc52_policy_; }
@@ -174,6 +204,13 @@ class Session : public QObject {
   SessionWorker* worker_ = nullptr;
   std::shared_ptr<const Snapshot> snapshot_;
   bool running_ = false;
+  bool serial_ = false;
+  bool waiting_ = false;
+  QString serial_summary_;
+  bool ssh_ = false;
+  bool agent_forwarded_ = false;
+  QString ssh_summary_;
+  Osc52Policy osc52_limit_ = Osc52Policy::ReadWrite;
   int rows_ = 0;
   int cols_ = 0;
   QString title_;

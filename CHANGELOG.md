@@ -6,6 +6,35 @@ All notable changes to Prism are documented here. Format follows
 
 ## [Unreleased]
 
+## [0.9.0]
+
+### Added
+- SSH connection manager (`Ctrl+Shift+H`): save connections or pick a host from
+  `~/.ssh/config`, and open it in a new tab with the system OpenSSH client.
+  Passwords and passphrases are never asked for or stored by Prism. Saved
+  connections are readable only by you, SSH tabs are left out of the restored
+  session, and agent forwarding and remote clipboard access are off by default.
+- Serial console: "New serial connection" (`Ctrl+Shift+S`) detects serial
+  ports, or takes a typed path, and opens the connection in a new tab. A status
+  bar shows the line settings; a lost adapter is reconnected when it returns.
+  `Ctrl+Shift+R` disconnects or reconnects (serial and SSH) and `Ctrl+Shift+B` sends a break.
+- Middle click closes a tab.
+- The window size and maximized state are remembered between launches.
+- `Ctrl++` and `Ctrl+-` change the terminal font size and `Ctrl+0` restores the
+  configured size.
+
+### Fixed
+- With no tab open the window was fully transparent instead of showing the
+  theme background.
+- In a second window, shortcuts, commands and new connections act on that window
+  instead of the first one, and dialogs appear only where they were opened.
+  Closing a window from the keyboard no longer closes the others, and new
+  windows get the same shell integration and terminal settings.
+
+### Security
+- Programs started in a pane no longer inherit file descriptors belonging to
+  other panes or to Prism itself.
+
 ## [0.8.2]
 
 ### Added

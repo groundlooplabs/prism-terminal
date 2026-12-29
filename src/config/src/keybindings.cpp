@@ -419,6 +419,17 @@ Keybindings Keybindings::withDefaults() {
       {"Ctrl+Shift+Down", "prompt.next"},
       {"Ctrl+Shift+N", "window.new"},
       {"Ctrl+Shift+Q", "app.quit"},
+      {"Ctrl+Shift+S", "serial.new"},
+      {"Ctrl+Shift+R", "connection.toggle"},
+      {"Ctrl+Shift+B", "serial.sendBreak"},
+      {"Ctrl+Shift+H", "ssh.open"},
+      // "+" arrives as Ctrl+Shift+Plus or Ctrl+Equal depending on the layout
+      // and on whether Shift is held; the keypad sends Ctrl+Plus.
+      {"Ctrl+Plus", "view.zoomIn"},
+      {"Ctrl+Shift+Plus", "view.zoomIn"},
+      {"Ctrl+Equal", "view.zoomIn"},
+      {"Ctrl+Minus", "view.zoomOut"},
+      {"Ctrl+0", "view.zoomReset"},
   };
   for (const auto& [seq, cmd] : defaults) {
     std::string err;
@@ -457,7 +468,14 @@ std::vector<CommandInfo> Keybindings::builtin_commands() {
       {"search.open", "Find in terminal", "View"},
       {"search.next", "Find next match", "View"},
       {"search.prev", "Find previous match", "View"},
+      {"view.zoomIn", "Increase font size", "View"},
+      {"view.zoomOut", "Decrease font size", "View"},
+      {"view.zoomReset", "Reset font size", "View"},
       {"commandPalette.open", "Show command palette", "View"},
+      {"serial.new", "New serial connection", "Serial"},
+      {"ssh.open", "SSH connections", "Connections"},
+      {"connection.toggle", "Disconnect or reconnect (serial, SSH)", "Connections"},
+      {"serial.sendBreak", "Serial: send break", "Serial"},
       {"settings.open", "Open settings", "Application"},
       {"app.quit", "Quit Prism", "Application"},
   };

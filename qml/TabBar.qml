@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Tab strip: floating pill tabs (activate, close, rename by double click,
-// drag-to-reorder, bell badge, overflow via horizontal scrolling), a
+// Tab strip: floating pill tabs (activate, close by button or middle click,
+// rename by double click, drag-to-reorder, bell badge, overflow via horizontal scrolling), a
 // new-tab button and quick actions for the command palette and settings.
 // Colors come from the active theme via AppController.
 import QtQuick
@@ -208,6 +208,15 @@ Item {
                         renameInput.forceActiveFocus()
                         renameInput.selectAll()
                     }
+                }
+
+                // Middle click anywhere on the tab closes it. Other buttons fall
+                // through to the areas underneath.
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.MiddleButton
+                    z: 3
+                    onClicked: root.workspace.closeTab(model.index)
                 }
 
                 Rectangle {

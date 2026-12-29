@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "prism/pty/channel.hpp"
+
 namespace prism::pty {
 
 /// How to launch a shell/process. Profiles (PLAN.md T4.2) map onto this.
@@ -30,13 +32,6 @@ struct Profile {
   std::string term = "xterm-256color";
 };
 
-/// Result of process termination.
-struct ExitStatus {
-  int code = -1;   ///< Exit code when exited normally.
-  int signal = 0;  ///< Terminating signal, or 0.
-  bool exited() const noexcept { return code >= 0; }
-};
-
 /// Detect the user's default shell: $SHELL, passwd entry, /etc/shells entries
 /// (first executable), then /bin/sh.
 std::string default_shell();
@@ -49,13 +44,10 @@ std::vector<std::string> available_shells();
 /// Single-threaded usage: call spawn() from the owner thread, then drive the
 /// read side either through an event loop watching read_fd() (calling
 /// on_readable() / on_writable()) or from a dedicated worker thread.
-class Process {
+class Process : public Channel {
  public:
-  using DataHandler = std::function<void(std::span<const std::byte>)>;
-  using ExitHandler = std::function<void(const ExitStatus&)>;
-
   Process();
-  ~Process();
+  ~Process() override;
   Process(Process&&) noexcept;
   Process& operator=(Process&&) noexcept;
   Process(const Process&) = delete;
@@ -67,36 +59,33 @@ class Process {
 
   /// Queue bytes to the child's stdin. Non-blocking: data that cannot be
   /// written immediately is buffered until the fd is writable.
-  void write(std::span<const std::byte> bytes);
-  void write(std::string_view bytes) {
-    write(
-        std::span<const std::byte>(reinterpret_cast<const std::byte*>(bytes.data()), bytes.size()));
-  }
+  void write(std::span<const std::byte> bytes) override;
+  using Channel::write;
 
   /// True while buffered output is waiting for the pty to become writable
   /// (watch for writability only when this is true).
-  bool has_pending_writes() const noexcept;
+  bool has_pending_writes() const noexcept override;
 
   /// Update the pty window size (TIOCSWINSZ + SIGWINCH to the foreground group).
-  void resize(int rows, int cols);
+  void resize(int rows, int cols) override;
 
   /// Drain currently available output (non-blocking), invoke DataHandler, and
   /// reap the child if it has exited (invoking ExitHandler once).
-  void on_readable();
+  void on_readable() override;
   /// Flush pending writes when the pty becomes writable.
-  void on_writable();
+  void on_writable() override;
   /// Send a signal to the child's process group.
-  void terminate(int signal = 15);
+  void terminate(int signal = 15) override;
   /// Blocking wait/reap. Safe to call after on_readable() reported exit.
   void wait();
 
   bool is_running() const noexcept;
   int pid() const noexcept;
   /// Master side of the pty, for QSocketNotifier/watchers. -1 when closed.
-  int read_fd() const noexcept;
+  int read_fd() const noexcept override;
 
-  void set_data_handler(DataHandler handler);
-  void set_exit_handler(ExitHandler handler);
+  void set_data_handler(DataHandler handler) override;
+  void set_exit_handler(ExitHandler handler) override;
 
  private:
   struct Impl;

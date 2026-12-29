@@ -16,6 +16,7 @@
 #include <QVariantList>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -169,6 +170,10 @@ class Workspace : public QObject {
   // ----------------------------------------------------------- tab commands
   /// Create a new tab with a fresh session and activate it. Returns its index.
   Q_INVOKABLE int newTab();
+  /// Open a tab on an already connected serial port and activate it.
+  int newSerialTab(std::shared_ptr<pty::SerialPort> port);
+  /// Open a tab running ssh for `connection` and activate it.
+  int newSshTab(const SshProfile& connection, const QString& ssh_path);
   Q_INVOKABLE void closeTab(int index);
   Q_INVOKABLE void setActiveTab(int index);
   Q_INVOKABLE void nextTab();
@@ -225,6 +230,8 @@ class Workspace : public QObject {
   };
 
   Session* createSession(std::uint32_t id, const pty::Profile& profile);
+  /// `start` launches the new session; empty means the default shell.
+  int addTab(const std::function<void(Session*)>& start);
   void destroySession(std::uint32_t id);
   void hookSession(Session* session, std::uint32_t id, std::uint32_t tab_id);
   int tabIndexById(std::uint32_t tab_id) const;

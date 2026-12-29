@@ -49,7 +49,10 @@ Item {
         Accessible.name: "Terminal"
         Accessible.description: pane.paneTitle.length > 0 ? pane.paneTitle : "Terminal session output and input"
         Accessible.focusable: true
-        anchors.fill: parent
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: connectionBar.active ? connectionBar.top : parent.bottom
         session: pane.paneSession
         fontFamily: (typeof app !== "undefined" && app.terminalFontFamily) ? app.terminalFontFamily : "monospace"
         fontSize: (typeof app !== "undefined" && app.terminalFontSize > 0) ? app.terminalFontSize : 14
@@ -74,6 +77,20 @@ Item {
             if (activeFocus) pane.activated()
         }
     }
+
+    Loader {
+        id: connectionBar
+        readonly property bool serial: !!pane.paneSession && pane.paneSession.serial === true
+        readonly property bool ssh: !!pane.paneSession && pane.paneSession.ssh === true
+        active: serial || ssh
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: active ? 28 : 0
+        sourceComponent: ssh ? sshBarComponent : serialBarComponent
+    }
+    Component { id: serialBarComponent; SerialBar { session: pane.paneSession } }
+    Component { id: sshBarComponent; SshBar { session: pane.paneSession } }
 
     // Visual bell: a brief translucent flash triggered by Session::bell()
     // (suppressed when terminal.bell = false).
@@ -243,6 +260,12 @@ Item {
         target: typeof app !== "undefined" ? app : null
         function onSettingsOpenChanged() {
             if (!app.settingsOpen && pane.paneFocused) term.forceActiveFocus()
+        }
+        function onSshDialogOpenChanged() {
+            if (!app.sshDialogOpen && pane.paneFocused) term.forceActiveFocus()
+        }
+        function onSerialDialogOpenChanged() {
+            if (!app.serialDialogOpen && pane.paneFocused) term.forceActiveFocus()
         }
     }
 

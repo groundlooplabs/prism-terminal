@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <csignal>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -100,6 +101,12 @@ class SessionWorker final : public QObject, public vtcore::Observer {
   ~SessionWorker() override { shutdown(); }
 
   void start(pty::Profile profile, int rows, int cols, ShellIntegrationSettings settings);
+  void startSerial(std::shared_ptr<pty::SerialPort> port, int rows, int cols);
+  void startSsh(pty::Profile command, int rows, int cols);
+  void reconnect(bool report_failure);
+  void disconnectSerial();
+  void toggleConnection();
+  void sendBreak();
   void stop(int signal);
   void applyTheme(theme::Theme theme, std::uint64_t serial, bool enabled, bool respect_user_env);
   void write(QByteArray data);
@@ -126,6 +133,7 @@ class SessionWorker final : public QObject, public vtcore::Observer {
   void cwdUpdated(QString cwd);
   void bellRang();
   void exitOccurred(int code, int signal);
+  void connectionChanged(bool connected, bool waiting);
   void spawnFailed(QString error);
   void textCopied(QString text);
   void clipboardSetRequested(QString selection, QString text);
@@ -150,6 +158,13 @@ class SessionWorker final : public QObject, public vtcore::Observer {
   void scheduleSnapshot();
   void updateWriteNotifier();
   void releaseProcess();
+  void releaseNotifiers();
+  void prepareTerminal(int rows, int cols);
+  void watchChannel();
+  void attachSerial();
+  void spawnSsh();
+  void resetRemoteModes();
+  void printNotice(const std::string& text);
   const vtcore::Row* lineAt(std::uint64_t line) const;
   std::uint64_t firstScreenLine() const;
   std::shared_ptr<const Snapshot> buildSnapshot();
@@ -157,7 +172,10 @@ class SessionWorker final : public QObject, public vtcore::Observer {
 
   Session* session_ = nullptr;
   std::unique_ptr<vtcore::Terminal> term_;
-  std::unique_ptr<pty::Process> proc_;
+  std::shared_ptr<pty::Channel> io_;         ///< Process or serial_ below.
+  std::shared_ptr<pty::SerialPort> serial_;  ///< Set for serial sessions.
+  std::optional<pty::Profile> ssh_command_;  ///< Set for ssh sessions.
+  QTimer* reconnect_timer_ = nullptr;
   QTimer* flush_timer_ = nullptr;
   QSocketNotifier* read_notifier_ = nullptr;
   QSocketNotifier* write_notifier_ = nullptr;
@@ -200,6 +218,8 @@ void SessionWorker::shutdown() {
   if (flush_timer_ != nullptr) flush_timer_->stop();
   if (term_) term_->set_observer(nullptr);
   releaseProcess();
+  if (reconnect_timer_ != nullptr) reconnect_timer_->stop();
+  serial_.reset();
   term_.reset();
   if (!runtime_dir_.empty()) {
     shellint::cleanup(runtime_dir_);
@@ -223,10 +243,10 @@ void SessionWorker::scheduleSnapshot() {
 
 void SessionWorker::updateWriteNotifier() {
   if (write_notifier_ == nullptr) return;
-  write_notifier_->setEnabled(running_ && proc_ && proc_->has_pending_writes());
+  write_notifier_->setEnabled(running_ && io_ && io_->has_pending_writes());
 }
 
-void SessionWorker::releaseProcess() {
+void SessionWorker::releaseNotifiers() {
   if (read_notifier_ != nullptr) {
     read_notifier_->setEnabled(false);
     read_notifier_->deleteLater();
@@ -237,10 +257,14 @@ void SessionWorker::releaseProcess() {
     write_notifier_->deleteLater();
     write_notifier_ = nullptr;
   }
-  if (proc_) {
-    proc_->set_data_handler(nullptr);
-    proc_->set_exit_handler(nullptr);
-    proc_.reset();
+}
+
+void SessionWorker::releaseProcess() {
+  releaseNotifiers();
+  if (io_) {
+    io_->set_data_handler(nullptr);
+    io_->set_exit_handler(nullptr);
+    io_.reset();
   }
   running_ = false;
 }
@@ -256,18 +280,7 @@ void SessionWorker::applyTheme(theme::Theme theme, std::uint64_t serial, bool en
   }
 }
 
-void SessionWorker::start(pty::Profile profile, int rows, int cols,
-                          ShellIntegrationSettings settings) {
-  shutting_down_ = false;
-  releaseProcess();
-  if (!runtime_dir_.empty()) {
-    shellint::cleanup(runtime_dir_);
-    runtime_dir_.clear();
-  }
-  integrated_ = false;
-  respect_user_env_ = settings.respect_user_env;
-  theme_ = settings.theme;
-  theme_serial_ = settings.theme_serial;
+void SessionWorker::prepareTerminal(int rows, int cols) {
   if (flush_timer_ != nullptr) flush_timer_->stop();
   if (term_) term_->set_observer(nullptr);
   const std::size_t sb_limit = terminal_settings_.scrollback_lines > 0
@@ -287,15 +300,31 @@ void SessionWorker::start(pty::Profile profile, int rows, int cols,
   output_end_line_ = 0;
   prompt_start_lines_.clear();
   command_blocks_.clear();
+}
 
-  proc_ = std::make_unique<pty::Process>();
-  proc_->set_data_handler([this](std::span<const std::byte> bytes) {
+void SessionWorker::start(pty::Profile profile, int rows, int cols,
+                          ShellIntegrationSettings settings) {
+  shutting_down_ = false;
+  releaseProcess();
+  if (!runtime_dir_.empty()) {
+    shellint::cleanup(runtime_dir_);
+    runtime_dir_.clear();
+  }
+  integrated_ = false;
+  respect_user_env_ = settings.respect_user_env;
+  theme_ = settings.theme;
+  theme_serial_ = settings.theme_serial;
+  prepareTerminal(rows, cols);
+
+  auto process = std::make_shared<pty::Process>();
+  io_ = process;
+  io_->set_data_handler([this](std::span<const std::byte> bytes) {
     if (term_ && !shutting_down_) {
       term_->feed(bytes);
       scheduleSnapshot();
     }
   });
-  proc_->set_exit_handler([this](const pty::ExitStatus& st) {
+  io_->set_exit_handler([this](const pty::ExitStatus& st) {
     running_ = false;
     if (read_notifier_ != nullptr) read_notifier_->setEnabled(false);
     if (write_notifier_ != nullptr) write_notifier_->setEnabled(false);
@@ -315,9 +344,9 @@ void SessionWorker::start(pty::Profile profile, int rows, int cols,
   runtime_dir_ = launch.runtime_dir;
 
   std::string err;
-  if (!proc_->spawn(launch.profile, rows, cols, &err)) {
+  if (!process->spawn(launch.profile, rows, cols, &err)) {
     emit spawnFailed(QString::fromStdString(err));
-    proc_.reset();
+    io_.reset();
     if (!runtime_dir_.empty()) {
       shellint::cleanup(runtime_dir_);
       runtime_dir_.clear();
@@ -325,35 +354,196 @@ void SessionWorker::start(pty::Profile profile, int rows, int cols,
     return;
   }
   running_ = true;
-  const int fd = proc_->read_fd();
+  watchChannel();
+  scheduleSnapshot();
+}
+
+void SessionWorker::watchChannel() {
+  const int fd = io_->read_fd();
   read_notifier_ = new QSocketNotifier(fd, QSocketNotifier::Read, this);
   connect(read_notifier_, &QSocketNotifier::activated, this,
           [this](QSocketDescriptor, QSocketNotifier::Type) {
-            if (proc_) {
-              proc_->on_readable();
+            if (auto io = io_) {  // keep alive across handlers
+              io->on_readable();
               updateWriteNotifier();
             }
           });
   write_notifier_ = new QSocketNotifier(fd, QSocketNotifier::Write, this);
   connect(write_notifier_, &QSocketNotifier::activated, this,
           [this](QSocketDescriptor, QSocketNotifier::Type) {
-            if (proc_) {
-              proc_->on_writable();
+            if (auto io = io_) {
+              io->on_writable();
               updateWriteNotifier();
             }
           });
   write_notifier_->setEnabled(false);
+}
+
+void SessionWorker::printNotice(const std::string& text) {
+  if (!term_) return;
+  const std::string line =
+      "\r\n\x1b[0;2m\xe2\x94\x80\xe2\x94\x80 " + text + " \xe2\x94\x80\xe2\x94\x80\x1b[0m\r\n";
+  term_->feed(std::as_bytes(std::span(line)));
+  scroll_offset_ = 0;
   scheduleSnapshot();
 }
 
+void SessionWorker::startSerial(std::shared_ptr<pty::SerialPort> port, int rows, int cols) {
+  shutting_down_ = false;
+  releaseProcess();
+  prepareTerminal(rows, cols);
+  serial_ = std::move(port);
+  attachSerial();
+}
+
+void SessionWorker::attachSerial() {
+  io_ = serial_;
+  io_->set_data_handler([this](std::span<const std::byte> bytes) {
+    if (term_ && !shutting_down_) {
+      term_->feed(bytes);
+      scheduleSnapshot();
+    }
+  });
+  io_->set_exit_handler([this](const pty::ExitStatus&) {
+    running_ = false;
+    releaseNotifiers();
+    const bool retry = serial_->config().auto_reconnect;
+    printNotice(serial_->last_error() + (retry ? ", waiting to reconnect" : ""));
+    if (retry) {
+      if (reconnect_timer_ == nullptr) {
+        reconnect_timer_ = new QTimer(this);
+        reconnect_timer_->setInterval(1000);
+        connect(reconnect_timer_, &QTimer::timeout, this, [this]() { reconnect(false); });
+      }
+      reconnect_timer_->start();
+    }
+    emit connectionChanged(false, retry);
+  });
+  running_ = true;
+  watchChannel();
+  scheduleSnapshot();
+  emit connectionChanged(true, false);
+}
+
+void SessionWorker::startSsh(pty::Profile command, int rows, int cols) {
+  shutting_down_ = false;
+  releaseProcess();
+  prepareTerminal(rows, cols);
+  ssh_command_ = std::move(command);
+  spawnSsh();
+}
+
+void SessionWorker::spawnSsh() {
+  releaseProcess();
+  auto process = std::make_shared<pty::Process>();
+  io_ = process;
+  io_->set_data_handler([this](std::span<const std::byte> bytes) {
+    if (term_ && !shutting_down_) {
+      term_->feed(bytes);
+      scheduleSnapshot();
+    }
+  });
+  io_->set_exit_handler([this](const pty::ExitStatus& st) {
+    running_ = false;
+    releaseNotifiers();
+    resetRemoteModes();
+    printNotice(st.exited() ? "ssh exited with code " + std::to_string(st.code)
+                            : std::string("ssh was terminated"));
+    emit exitOccurred(st.code, st.signal);
+    emit connectionChanged(false, false);
+  });
+  // The terminal may have been resized since the first connection.
+  std::string error;
+  if (!process->spawn(*ssh_command_, term_->rows(), term_->cols(), &error)) {
+    io_.reset();
+    printNotice("could not start ssh: " + error);
+    emit connectionChanged(false, false);
+    return;
+  }
+  running_ = true;
+  watchChannel();
+  scheduleSnapshot();
+  emit connectionChanged(true, false);
+}
+
+// A connection that drops cannot undo the modes the remote program set, so
+// leave nothing behind that would garble the scrollback or the next login.
+void SessionWorker::resetRemoteModes() {
+  if (!term_) return;
+  // CAN aborts a half-received escape sequence first.
+  std::string reset =
+      "\x18\x1b[0m\x1b[?1l\x1b[?25h\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l";
+  if (term_->modes().alt_screen) reset += "\x1b[?1049l";
+  reset +=
+      "\x1b"
+      "7\x1b[r\x1b"
+      "8";
+  term_->feed(std::as_bytes(std::span(reset)));
+}
+
+void SessionWorker::reconnect(bool report_failure) {
+  if (running_) return;
+  if (ssh_command_) {
+    spawnSsh();
+    return;
+  }
+  if (!serial_) return;
+  std::string error;
+  if (!serial_->open(serial_->config(), &error)) {
+    if (report_failure) printNotice(error);
+    return;
+  }
+  if (reconnect_timer_ != nullptr) reconnect_timer_->stop();
+  printNotice("connected to " + serial_->config().device);
+  attachSerial();
+}
+
+void SessionWorker::disconnectSerial() {
+  if (ssh_command_) {
+    // The exit handler reports the result.
+    if (io_ && running_) io_->terminate(SIGHUP);
+    return;
+  }
+  if (!serial_) return;
+  const bool waiting = reconnect_timer_ != nullptr && reconnect_timer_->isActive();
+  if (!running_ && !waiting) return;
+  if (waiting) reconnect_timer_->stop();
+  releaseNotifiers();
+  serial_->close();
+  running_ = false;
+  printNotice("disconnected");
+  emit connectionChanged(false, false);
+}
+
+void SessionWorker::toggleConnection() {
+  if (running_ || (reconnect_timer_ != nullptr && reconnect_timer_->isActive())) {
+    disconnectSerial();
+  } else {
+    reconnect(true);
+  }
+}
+
+void SessionWorker::sendBreak() {
+  if (serial_ && running_) serial_->send_break();
+}
+
 void SessionWorker::stop(int signal) {
-  if (proc_ && running_) proc_->terminate(signal);
+  if (io_ && running_) io_->terminate(signal);
 }
 
 void SessionWorker::write(QByteArray data) {
-  if (!proc_ || !running_) return;
+  if (!io_ || !running_) return;
   const std::string_view view(data.constData(), static_cast<std::size_t>(data.size()));
-  proc_->write(view);
+  io_->write(view);
+  if (serial_ && serial_->config().local_echo && term_) {
+    std::string echo;
+    for (const char c : view) {
+      echo += c;
+      if (c == '\r') echo += '\n';
+    }
+    term_->feed(std::as_bytes(std::span(echo)));
+    scheduleSnapshot();
+  }
   updateWriteNotifier();
   if (scroll_offset_ != 0) {
     scroll_offset_ = 0;
@@ -366,7 +556,7 @@ void SessionWorker::resize(int rows, int cols) {
   rows = std::max(1, rows);
   cols = std::max(1, cols);
   term_->resize(rows, cols);
-  if (proc_ && running_) proc_->resize(rows, cols);
+  if (io_ && running_) io_->resize(rows, cols);
   const int max_offset =
       term_->modes().alt_screen ? 0 : static_cast<int>(term_->scrollback().size());
   scroll_offset_ = std::clamp(scroll_offset_, 0, max_offset);
@@ -457,8 +647,8 @@ void SessionWorker::on_clipboard_query(std::string_view selection) {
 }
 
 void SessionWorker::on_write_back(std::string_view bytes) {
-  if (proc_ && running_) {
-    proc_->write(bytes);
+  if (io_ && running_) {
+    io_->write(bytes);
     updateWriteNotifier();
   }
 }
@@ -477,7 +667,7 @@ void SessionWorker::applyTerminalSettings(TerminalSettings settings) {
 }
 
 void SessionWorker::clipboardReply(QString selection, QString text) {
-  if (!proc_ || !running_) return;
+  if (!io_ || !running_) return;
   const QByteArray utf8 = text.toUtf8();
   const std::string b64 =
       base64_encode(std::string_view(utf8.constData(), static_cast<std::size_t>(utf8.size())));
@@ -486,7 +676,7 @@ void SessionWorker::clipboardReply(QString selection, QString text) {
   reply += ';';
   reply += b64;
   reply += "\x1b\\";
-  proc_->write(std::string_view(reply));
+  io_->write(std::string_view(reply));
   updateWriteNotifier();
 }
 
@@ -796,7 +986,8 @@ Session::Session(QObject* parent) : QObject(parent) {
   connect(
       worker_, &SessionWorker::cwdUpdated, this,
       [this](const QString& cwd) {
-        if (cwd_ == cwd) return;
+        // A server can claim any directory; never act on or store it.
+        if (ssh_ || cwd_ == cwd) return;
         cwd_ = cwd;
         emit cwdChanged();
       },
@@ -816,6 +1007,14 @@ Session::Session(QObject* parent) : QObject(parent) {
         running_ = false;
         emit runningChanged();
         emit exited(code, signal);
+      },
+      Qt::QueuedConnection);
+  connect(
+      worker_, &SessionWorker::connectionChanged, this,
+      [this](bool connected, bool waiting) {
+        running_ = connected;
+        waiting_ = waiting;
+        emit runningChanged();
       },
       Qt::QueuedConnection);
   connect(
@@ -901,6 +1100,62 @@ void Session::start(const pty::Profile& profile, int rows, int cols) {
   QMetaObject::invokeMethod(
       w, [w, profile, rows, cols, settings]() { w->start(profile, rows, cols, settings); },
       Qt::QueuedConnection);
+}
+
+void Session::startSerial(std::shared_ptr<pty::SerialPort> port, int rows, int cols) {
+  if (!port) return;
+  const pty::SerialConfig& config = port->config();
+  const QString device = QString::fromStdString(config.device);
+  serial_ = true;
+  shell_name_ = QFileInfo(device).fileName();
+  serial_summary_ =
+      device + QStringLiteral(" \u00b7 ") + QString::fromStdString(config.line_summary());
+  running_ = true;
+  emit runningChanged();
+  SessionWorker* w = worker_;
+  if (w == nullptr) return;
+  QMetaObject::invokeMethod(
+      w, [w, port, rows, cols]() { w->startSerial(port, rows, cols); }, Qt::QueuedConnection);
+}
+
+void Session::startSsh(const SshProfile& connection, const QString& ssh_path, int rows, int cols) {
+  ssh_ = true;
+  shell_name_ = connection.name.isEmpty() ? connection.host : connection.name;
+  ssh_summary_ = connection.target();
+  agent_forwarded_ = !connection.from_config && connection.forward_agent;
+  osc52_limit_ = connection.remote_clipboard ? Osc52Policy::WriteOnly : Osc52Policy::Off;
+  setOsc52Policy(osc52_limit_);
+  running_ = true;
+  emit runningChanged();
+  SessionWorker* w = worker_;
+  if (w == nullptr) return;
+  pty::Profile command = ssh_launch(connection, ssh_path);
+  QMetaObject::invokeMethod(
+      w, [w, command, rows, cols]() { w->startSsh(command, rows, cols); }, Qt::QueuedConnection);
+}
+
+void Session::reconnect() {
+  SessionWorker* w = worker_;
+  if (w == nullptr) return;
+  QMetaObject::invokeMethod(w, [w]() { w->reconnect(true); }, Qt::QueuedConnection);
+}
+
+void Session::disconnectSerial() {
+  SessionWorker* w = worker_;
+  if (w == nullptr) return;
+  QMetaObject::invokeMethod(w, [w]() { w->disconnectSerial(); }, Qt::QueuedConnection);
+}
+
+void Session::toggleConnection() {
+  SessionWorker* w = worker_;
+  if (w == nullptr) return;
+  QMetaObject::invokeMethod(w, [w]() { w->toggleConnection(); }, Qt::QueuedConnection);
+}
+
+void Session::sendBreak() {
+  SessionWorker* w = worker_;
+  if (w == nullptr) return;
+  QMetaObject::invokeMethod(w, [w]() { w->sendBreak(); }, Qt::QueuedConnection);
 }
 
 void Session::setShellIntegration(const ShellIntegrationSettings& settings) {

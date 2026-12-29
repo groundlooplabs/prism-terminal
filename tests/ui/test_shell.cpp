@@ -29,6 +29,9 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <poll.h>
+#include <pty.h>
+#include <unistd.h>
 
 #include "prism/app/app_controller.hpp"
 #include "prism/app/motion.hpp"
@@ -863,4 +866,268 @@ TEST_CASE("Shell: chrome exposes screen-reader roles and labels", "[shell][ui][a
   check(f.item("searchNext"), QAccessible::Button, QStringLiteral("Next match"));
   check(f.item("searchClose"), QAccessible::Button, QStringLiteral("Close search"));
   f.controller->closeSearch();
+}
+
+TEST_CASE("Shell: middle click closes a tab", "[shell][ui]") {
+  ShellFixture f;
+  f.workspace.newTab();
+  REQUIRE(wait_until([&] { return f.item("tab_1") != nullptr; }));
+  pump(300);  // let the add transition finish
+
+  // Both the title area and the close button accept it; tab 0 stays.
+  QQuickItem* tab1 = f.item("tab_1");
+  const QPointF scene = tab1->mapToScene(QPointF(30, tab1->height() / 2.0));
+  QTest::mouseClick(f.view, Qt::MiddleButton, Qt::NoModifier, scene.toPoint());
+  REQUIRE(wait_until([&] { return f.workspace.tabCount() == 1; }));
+  REQUIRE(f.workspace.sessionById(1) != nullptr);
+}
+
+TEST_CASE("Shell: zoom shortcuts change the terminal font size", "[shell][ui][keys]") {
+  ShellFixture f;
+  auto* terminal = f.item("terminal_1");
+  REQUIRE(terminal != nullptr);
+  const auto size = [&] { return terminal->property("fontSize").toDouble(); };
+  f.keyClick(Qt::Key_Plus, Qt::ControlModifier | Qt::ShiftModifier);
+  REQUIRE(size() == Approx(15.0));
+  f.keyClick(Qt::Key_Equal, Qt::ControlModifier);
+  REQUIRE(size() == Approx(16.0));
+  f.keyClick(Qt::Key_Minus, Qt::ControlModifier);
+  REQUIRE(size() == Approx(15.0));
+  REQUIRE(f.controller->uiScale() == Approx(1.0));
+  f.keyClick(Qt::Key_0, Qt::ControlModifier);
+  REQUIRE(size() == Approx(14.0));
+
+  // A limit does not store extra presses.
+  for (int i = 0; i < 20; ++i) f.keyClick(Qt::Key_Minus, Qt::ControlModifier);
+  REQUIRE(size() == Approx(6.0));
+  f.keyClick(Qt::Key_Equal, Qt::ControlModifier);
+  REQUIRE(size() == Approx(7.0));
+}
+
+TEST_CASE("Shell: window size is remembered", "[shell][ui]") {
+  QTemporaryDir dir;
+  const QString path = dir.filePath("window.json");
+  ShellFixture f;
+  f.controller->setWindowStatePath(path);
+  f.view->resize(800, 500);
+  REQUIRE(wait_until([&] { return f.view->size() == QSize(800, 500); }));
+  pump(50);
+  f.controller->saveWindowState();
+
+  AppController next(&f.workspace);
+  next.setWindowStatePath(path);
+  std::unique_ptr<QQuickView> view(next.createWindowForWorkspace(&f.workspace, false));
+  REQUIRE(view != nullptr);
+  REQUIRE(view->size() == QSize(800, 500));
+}
+
+TEST_CASE("Shell: serial dialog connects a typed port in a new tab", "[shell][ui][serial]") {
+  int master = -1;
+  int slave = -1;
+  char name[256];
+  REQUIRE(::openpty(&master, &slave, name, nullptr, nullptr) == 0);
+  ::close(slave);
+
+  QTemporaryDir dir;
+  ShellFixture f;
+  f.controller->setSerialStatePath(dir.filePath("serial.json"));
+  f.keyClick(Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
+  REQUIRE(f.controller->serialDialogOpen());
+  pump(100);
+  auto* port = f.item("serialPort");
+  REQUIRE(port != nullptr);
+
+  // A bad path is reported in the dialog, which stays open.
+  port->setProperty("editText", "/nonexistent/tty");
+  f.keyClick(Qt::Key_Return);
+  REQUIRE(f.controller->serialDialogOpen());
+  REQUIRE(f.item("serialError")->property("text").toString().contains("does not exist"));
+  REQUIRE(f.workspace.tabCount() == 1);
+
+  port->setProperty("editText", QString::fromLocal8Bit(name));
+  if (const QString shot = qEnvironmentVariable("PRISM_TEST_SHOTS"); !shot.isEmpty()) {
+    f.grab().save(shot + "/dialog.png");
+  }
+  f.keyClick(Qt::Key_Return);
+  REQUIRE_FALSE(f.controller->serialDialogOpen());
+  REQUIRE(f.workspace.tabCount() == 2);
+  REQUIRE(f.workspace.activeSession()->isSerial());
+  REQUIRE(QFile::exists(dir.filePath("serial.json")));
+  REQUIRE(f.controller->serialDefaults()["device"].toString() == QString::fromLocal8Bit(name));
+  REQUIRE(wait_until([&] { return f.item("serialStatus") != nullptr; }));
+
+  // Typing goes to the device without clicking the new terminal first.
+  pump(100);
+  f.keyClick(Qt::Key_A);
+  std::string got;
+  REQUIRE(wait_until([&] {
+    pollfd p{master, POLLIN, 0};
+    char c = 0;
+    if (::poll(&p, 1, 0) == 1 && ::read(master, &c, 1) == 1) got += c;
+    return got == "a";
+  }));
+  REQUIRE(::write(master, "device says hi\r\n", 16) == 16);
+  REQUIRE(wait_until([&] {
+    return snapshot_text(f.workspace.activeSession()).find("device says hi") != std::string::npos;
+  }));
+  pump(300);
+  if (const QString shot = qEnvironmentVariable("PRISM_TEST_SHOTS"); !shot.isEmpty()) {
+    f.grab().save(shot + "/connected.png");
+  }
+
+  f.keyClick(Qt::Key_R, Qt::ControlModifier | Qt::ShiftModifier);
+  REQUIRE(wait_until([&] { return !f.workspace.activeSession()->isRunning(); }));
+  ::close(master);
+}
+
+TEST_CASE("Shell: ssh connection manager saves, connects and stays private", "[shell][ui][ssh]") {
+  QTemporaryDir dir;
+  QFile fake(dir.filePath("ssh"));
+  REQUIRE(fake.open(QIODevice::WriteOnly));
+  fake.write("#!/bin/sh\nprintf 'fake ssh %s\\r\\n' \"$*\"\nread x\n");
+  fake.close();
+  REQUIRE(fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+  QFile config(dir.filePath("config"));
+  REQUIRE(config.open(QIODevice::WriteOnly));
+  config.write("Host from-config\n  HostName 10.0.0.9\n");
+  config.close();
+
+  ShellFixture f;
+  const QString store = dir.filePath("ssh.json");
+  f.controller->setSshStatePath(store);
+  f.controller->setSshConfigDir(dir.path());
+  f.keyClick(Qt::Key_H, Qt::ControlModifier | Qt::ShiftModifier);
+  REQUIRE(f.controller->sshDialogOpen());
+  pump(100);
+  REQUIRE(f.controller->sshConnections().size() == 1);
+
+  // A paste shortcut must not reach the terminal behind the dialog.
+  QGuiApplication::clipboard()->setText("do-not-paste");
+  f.controller->executeCommand("clipboard.paste");
+  REQUIRE_FALSE(f.controller->hasPendingPaste());
+
+  f.clickItem(f.item("sshNew"));
+  f.item("sshName")->setProperty("text", "Build box");
+  f.item("sshHost")->setProperty("text", "build.example.com");
+  f.item("sshUser")->setProperty("text", "me:hunter2");
+  f.clickItem(f.item("sshSave"));
+  REQUIRE(f.item("sshError")->property("text").toString().contains("not allowed"));
+  REQUIRE_FALSE(QFile::exists(store));
+
+  f.item("sshUser")->setProperty("text", "me");
+  f.clickItem(f.item("sshSave"));
+  REQUIRE(QFile::exists(store));
+  REQUIRE(f.controller->sshConnections().size() == 2);
+  const QString shots = qEnvironmentVariable("PRISM_TEST_SHOTS");
+  pump(100);
+  if (!shots.isEmpty()) f.grab().save(shots + "/ssh-dialog.png");
+
+  const QByteArray path = qgetenv("PATH");
+  qputenv("PATH", dir.path().toLocal8Bit() + ":" + path);
+  f.item("sshHost")->forceActiveFocus();
+  f.keyClick(Qt::Key_Return);
+  qputenv("PATH", path);
+  REQUIRE_FALSE(f.controller->sshDialogOpen());
+  REQUIRE(f.workspace.tabCount() == 2);
+  REQUIRE(f.workspace.activeSession()->isSsh());
+  REQUIRE(wait_until([&] { return f.item("sshStatus") != nullptr; }));
+  REQUIRE(f.item("sshStatus")->property("text").toString().contains("me@build.example.com"));
+  pump(200);
+  if (!shots.isEmpty()) f.grab().save(shots + "/ssh-pane.png");
+
+  f.clickItem(f.item("sshToggle"));
+  REQUIRE(wait_until([&] { return !f.workspace.activeSession()->isRunning(); }));
+  pump(200);
+  if (!shots.isEmpty()) f.grab().save(shots + "/ssh-closed.png");
+
+  // Escape closes the dialog; deleting needs a second click.
+  f.controller->openSshDialog();
+  pump(100);
+  f.clickItem(f.item("sshDelete"));
+  REQUIRE(f.controller->sshConnections().size() == 2);
+  f.clickItem(f.item("sshDelete"));
+  REQUIRE(f.controller->sshConnections().size() == 1);
+  f.keyClick(Qt::Key_Escape);
+  REQUIRE_FALSE(f.controller->sshDialogOpen());
+}
+
+TEST_CASE("Shell: each window keeps its own commands, dialogs and pastes", "[shell][ui][windows]") {
+  QTemporaryDir dir;
+  QFile fake(dir.filePath("ssh"));
+  REQUIRE(fake.open(QIODevice::WriteOnly));
+  fake.write("#!/bin/sh\nread x\n");
+  fake.close();
+  REQUIRE(fake.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+  ShellFixture f;
+  f.controller->setSshStatePath(dir.filePath("ssh.json"));
+  QWindow* opened = f.controller->openWindow();
+  auto* second = qobject_cast<QQuickView*>(opened);
+  REQUIRE(second != nullptr);
+  auto* ws2 = qobject_cast<Workspace*>(
+      second->rootContext()->contextProperty("workspace").value<QObject*>());
+  REQUIRE(ws2 != nullptr);
+  pump(100);
+  auto visible_in = [](QQuickView* view, const char* name) {
+    QQuickItem* item = ShellFixture::findVisual(view->rootObject(), name);
+    return item != nullptr && item->isVisible();
+  };
+  auto key = [](QQuickView* view, Qt::Key k, Qt::KeyboardModifiers mods) {
+    QTest::keyClick(view, k, mods);
+    pump(50);
+  };
+  const auto ctrl_shift = Qt::ControlModifier | Qt::ShiftModifier;
+
+  // Shortcuts act on the window they are typed in.
+  key(second, Qt::Key_T, ctrl_shift);
+  REQUIRE(ws2->tabCount() == 2);
+  REQUIRE(f.workspace.tabCount() == 1);
+
+  // The dialog shows there only, and the connection opens there.
+  key(second, Qt::Key_H, ctrl_shift);
+  REQUIRE(visible_in(second, "sshDialog"));
+  REQUIRE_FALSE(visible_in(f.view, "sshDialog"));
+  const QByteArray path = qgetenv("PATH");
+  qputenv("PATH", dir.path().toLocal8Bit() + ":" + path);
+  const QString error = f.controller->connectSsh({{"host", "example.com"}});
+  qputenv("PATH", path);
+  REQUIRE(error.isEmpty());
+  REQUIRE(ws2->tabCount() == 3);
+  REQUIRE(ws2->activeSession()->isSsh());
+  REQUIRE(f.workspace.tabCount() == 1);
+
+  // Opening it from the other window moves it there.
+  key(second, Qt::Key_H, ctrl_shift);
+  key(f.view, Qt::Key_H, ctrl_shift);
+  REQUIRE(visible_in(f.view, "sshDialog"));
+  REQUIRE_FALSE(visible_in(second, "sshDialog"));
+  key(f.view, Qt::Key_Escape, Qt::NoModifier);
+
+  // A paste awaiting confirmation keeps its target when focus moves.
+  key(f.view, Qt::Key_Shift, Qt::NoModifier);
+  f.controller->pasteText("one\ntwo");
+  REQUIRE(f.controller->hasPendingPaste());
+  REQUIRE(visible_in(f.view, "pasteConfirm"));
+  REQUIRE_FALSE(visible_in(second, "pasteConfirm"));
+  key(second, Qt::Key_Shift, Qt::NoModifier);
+  REQUIRE(f.controller->currentWorkspace() == ws2);
+  f.controller->rejectPendingPaste();
+
+  // Closing a window leaves commands working in the one that remains.
+  QPointer<Workspace> guard(ws2);
+  second->close();
+  REQUIRE(wait_until([&] { return guard.isNull(); }));
+  REQUIRE(f.controller->currentWorkspace() == &f.workspace);
+  f.controller->executeCommand("tab.new");
+  REQUIRE(f.workspace.tabCount() == 2);
+}
+
+TEST_CASE("Shell: the window stays painted with no tab open", "[shell][ui]") {
+  ShellFixture f;
+  f.workspace.closeTab(0);
+  pump(200);
+  const QImage image = f.grab();
+  const QColor corner = image.pixelColor(20, image.height() - 20);
+  REQUIRE(corner.alpha() == 255);
+  REQUIRE(corner.rgb() == f.controller->themeBackground().rgb());
 }

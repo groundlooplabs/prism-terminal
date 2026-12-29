@@ -4,17 +4,24 @@
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QEvent>
+#include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeyEvent>
 #include <QQmlContext>
 #include <QQuickView>
+#include <QSaveFile>
 #include <QSurfaceFormat>
 #include <QTimer>
 #include <QUrl>
 
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +29,8 @@
 #include "prism/app/settings_controller.hpp"
 #include "prism/app/window_effects.hpp"
 #include "prism/config/command_palette.hpp"
+#include "prism/pty/serial.hpp"
+#include "prism/session/ssh.hpp"
 
 namespace prism::app {
 
@@ -107,12 +116,25 @@ void AppController::installOnWindow(QWindow* window) {
 }
 
 bool AppController::eventFilter(QObject* watched, QEvent* event) {
+  // Using a window makes it the one that commands apply to.
+  if (event->type() == QEvent::KeyPress || event->type() == QEvent::MouseButtonPress ||
+      event->type() == QEvent::FocusIn) {
+    for (const auto& entry : windows_) {
+      if (entry.view.data() == watched) setCurrentWorkspace(entry.workspace.data());
+    }
+  }
   if (event->type() == QEvent::KeyPress) {
     auto* key_event = static_cast<QKeyEvent*>(event);
     if (handleKeyEvent(key_event)) return true;
+  } else if (event->type() == QEvent::Resize || event->type() == QEvent::WindowStateChange) {
+    // Hidden windows are still being set up; their size is not the user's.
+    if (auto* window = qobject_cast<QWindow*>(watched); window != nullptr && window->isVisible()) {
+      trackWindowGeometry(window);
+    }
   } else if (event->type() == QEvent::Close) {
     for (auto& entry : windows_) {
       if (entry.view.data() == watched) {
+        saveWindowState();
         // Delete-on-close for QWindow-backed views (QWindow has no
         // WA_DeleteOnClose): schedule a queued delete so the close completes.
         QMetaObject::invokeMethod(watched, "deleteLater", Qt::QueuedConnection);
@@ -180,7 +202,7 @@ void AppController::setTerminalSettings(int scrollback_lines, const QString& cur
   terminal_cursor_blink_ = cursor_blink;
   terminal_copy_on_select_ = copy_on_select;
   terminal_visual_bell_ = visual_bell;
-  if (workspace_ != nullptr) {
+  for (session::Workspace* ws : workspaces()) {
     session::TerminalSettings settings;
     settings.scrollback_lines = lines;
     settings.cursor_shape = shape == QStringLiteral("underline")
@@ -188,7 +210,7 @@ void AppController::setTerminalSettings(int scrollback_lines, const QString& cur
                                 : (shape == QStringLiteral("bar") ? vtcore::CursorShape::Bar
                                                                   : vtcore::CursorShape::Block);
     settings.cursor_blink = cursor_blink;
-    workspace_->applyTerminalSettings(settings);
+    ws->applyTerminalSettings(settings);
   }
   if (changed) emit terminalSettingsChanged();
 }
@@ -241,6 +263,49 @@ void AppController::setUiScale(qreal scale) {
   emit appearanceChanged();
 }
 
+void AppController::zoomFont(int step) {
+  const qreal before = terminalFontSize();
+  // Same limits as appearance.font_size. The offset is taken from the clamped
+  // size so that stepping back from a limit responds on the first press.
+  font_zoom_ = step == 0 ? 0.0 : std::clamp<qreal>(before + step, 6.0, 72.0) - terminal_font_size_;
+  if (!qFuzzyCompare(before, terminalFontSize())) emit appearanceChanged();
+}
+
+void AppController::setWindowStatePath(const QString& path) {
+  window_state_path_ = path;
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) return;
+  const QJsonObject state = QJsonDocument::fromJson(file.readAll()).object();
+  const QSize size(state.value(QLatin1String("width")).toInt(),
+                   state.value(QLatin1String("height")).toInt());
+  // Ignore missing or nonsensical values and keep the built-in default.
+  if (size.width() >= 200 && size.height() >= 150 && size.width() <= 16384 &&
+      size.height() <= 16384) {
+    window_size_ = size;
+  }
+  window_maximized_ = state.value(QLatin1String("maximized")).toBool();
+}
+
+void AppController::saveWindowState() const {
+  if (window_state_path_.isEmpty()) return;
+  QDir().mkpath(QFileInfo(window_state_path_).absolutePath());
+  QSaveFile file(window_state_path_);
+  if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
+  const QJsonObject state{{QStringLiteral("width"), window_size_.width()},
+                          {QStringLiteral("height"), window_size_.height()},
+                          {QStringLiteral("maximized"), window_maximized_}};
+  file.write(QJsonDocument(state).toJson());
+  if (!file.commit()) qWarning("Prism: could not save the window size");
+}
+
+void AppController::trackWindowGeometry(const QWindow* window) {
+  const Qt::WindowStates states = window->windowStates();
+  if (states.testFlag(Qt::WindowMinimized) || states.testFlag(Qt::WindowFullScreen)) return;
+  window_maximized_ = states.testFlag(Qt::WindowMaximized);
+  // Keep the last un-maximized size so restoring the window returns to it.
+  if (!window_maximized_) window_size_ = window->size();
+}
+
 QString AppController::decorationMode() const {
   return decorationModeName(
       windowDecorationMode(windows_.empty() ? nullptr : windows_.front().raw));
@@ -267,15 +332,37 @@ void AppController::setSettingsController(SettingsController* settings) {
 
 void AppController::openSettings() { setSettingsOpen(true); }
 void AppController::closeSettings() { setSettingsOpen(false); }
-void AppController::toggleSettings() { setSettingsOpen(!settings_open_); }
+void AppController::toggleSettings() { setSettingsOpen(!settings_open_ || !overlayIsCurrent()); }
+
+void AppController::setCurrentWorkspace(session::Workspace* ws) {
+  if (ws == nullptr || ws == currentWorkspace()) return;
+  clearPendingChords();
+  current_ = ws;
+  emit currentWorkspaceChanged();
+}
+
+void AppController::claimOverlay() {
+  if (overlayIsCurrent()) return;
+  setPaletteOpen(false);
+  setSearchOpen(false);
+  setSettingsOpen(false);
+  setSerialDialogOpen(false);
+  setSshDialogOpen(false);
+  rejectPendingPaste();
+  overlay_workspace_ = currentWorkspace();
+  emit overlayWorkspaceChanged();
+}
 
 void AppController::setSettingsOpen(bool open) {
+  if (open) claimOverlay();
   if (settings_open_ == open) return;
   settings_open_ = open;
   if (open) {
     // One overlay at a time: settings replace palette/search.
     setPaletteOpen(false);
     setSearchOpen(false);
+    setSerialDialogOpen(false);
+    setSshDialogOpen(false);
   }
   if (!settings_open_) clearPendingChords();
   emit settingsOpenChanged();
@@ -283,8 +370,19 @@ void AppController::setSettingsOpen(bool open) {
 
 bool AppController::handleKeyEvent(QKeyEvent* event) {
   if (event == nullptr || event->type() != QEvent::KeyPress) return false;
-  if (settings_open_ && event->key() == Qt::Key_Escape && event->modifiers() == Qt::NoModifier) {
+  if (settings_open_ && overlayIsCurrent() && event->key() == Qt::Key_Escape &&
+      event->modifiers() == Qt::NoModifier) {
     setSettingsOpen(false);
+    return true;
+  }
+  if (serial_dialog_open_ && overlayIsCurrent() && event->key() == Qt::Key_Escape &&
+      event->modifiers() == Qt::NoModifier) {
+    setSerialDialogOpen(false);
+    return true;
+  }
+  if (ssh_dialog_open_ && overlayIsCurrent() && event->key() == Qt::Key_Escape &&
+      event->modifiers() == Qt::NoModifier) {
+    setSshDialogOpen(false);
     return true;
   }
   if (event->isAutoRepeat() && !pending_chords_.empty()) return true;
@@ -365,14 +463,17 @@ QVariantList AppController::filterCommands(const QString& query) const {
 
 void AppController::openPalette() { setPaletteOpen(true); }
 void AppController::closePalette() { setPaletteOpen(false); }
-void AppController::togglePalette() { setPaletteOpen(!palette_open_); }
+void AppController::togglePalette() { setPaletteOpen(!palette_open_ || !overlayIsCurrent()); }
 
 void AppController::setPaletteOpen(bool open) {
+  if (open) claimOverlay();
   if (palette_open_ == open) return;
   palette_open_ = open;
   if (open) {
     setSearchOpen(false);
     setSettingsOpen(false);
+    setSerialDialogOpen(false);
+    setSshDialogOpen(false);
   }
   emit paletteOpenChanged();
 }
@@ -381,13 +482,243 @@ void AppController::openSearch() { setSearchOpen(true); }
 void AppController::closeSearch() { setSearchOpen(false); }
 
 void AppController::setSearchOpen(bool open) {
+  if (open) claimOverlay();
   if (search_open_ == open) return;
   search_open_ = open;
   if (open) {
     setPaletteOpen(false);
     setSettingsOpen(false);
+    setSerialDialogOpen(false);
+    setSshDialogOpen(false);
   }
   emit searchOpenChanged();
+}
+
+// ---------------------------------------------------------------------------
+// Serial connections
+// ---------------------------------------------------------------------------
+
+void AppController::setSerialDialogOpen(bool open) {
+  if (open) claimOverlay();
+  if (serial_dialog_open_ == open) return;
+  serial_dialog_open_ = open;
+  if (open) {
+    setPaletteOpen(false);
+    setSearchOpen(false);
+    setSettingsOpen(false);
+    setSshDialogOpen(false);
+    clearPendingChords();
+  }
+  emit serialDialogOpenChanged();
+}
+
+QVariantList AppController::serialPorts() const {
+  QVariantList out;
+  for (const pty::SerialPortInfo& port : pty::list_serial_ports()) {
+    out.push_back(
+        QVariantMap{{QStringLiteral("device"), QString::fromStdString(port.device)},
+                    {QStringLiteral("description"), QString::fromStdString(port.description)}});
+  }
+  return out;
+}
+
+QVariantMap AppController::serialDefaults() const {
+  const pty::SerialConfig d;
+  QVariantMap out{{QStringLiteral("device"), QString()},
+                  {QStringLiteral("baud"), d.baud},
+                  {QStringLiteral("dataBits"), d.data_bits},
+                  {QStringLiteral("parity"), QStringLiteral("none")},
+                  {QStringLiteral("stopBits"), d.stop_bits},
+                  {QStringLiteral("flow"), QStringLiteral("none")},
+                  {QStringLiteral("enter"), QStringLiteral("cr")},
+                  {QStringLiteral("backspaceCtrlH"), d.backspace_sends_ctrl_h},
+                  {QStringLiteral("localEcho"), d.local_echo},
+                  {QStringLiteral("implicitCr"), d.implicit_cr},
+                  {QStringLiteral("autoReconnect"), d.auto_reconnect},
+                  {QStringLiteral("remembered"), !serial_last_.isEmpty()}};
+  for (auto it = serial_last_.cbegin(); it != serial_last_.cend(); ++it) {
+    if (out.contains(it.key())) out[it.key()] = it.value();
+  }
+  return out;
+}
+
+QString AppController::connectSerial(const QVariantMap& settings) {
+  if (workspace_ == nullptr) return QStringLiteral("No workspace");
+  pty::SerialConfig c;
+  auto text = [&](const char* key) { return settings.value(QLatin1String(key)).toString(); };
+  auto flag = [&](const char* key, bool fallback) {
+    return settings.value(QLatin1String(key), fallback).toBool();
+  };
+  c.device = text("device").toStdString();
+  c.baud = settings.value(QStringLiteral("baud"), c.baud).toInt();
+  c.data_bits = settings.value(QStringLiteral("dataBits"), c.data_bits).toInt();
+  c.stop_bits = settings.value(QStringLiteral("stopBits"), c.stop_bits).toInt();
+  if (text("parity") == QLatin1String("even")) c.parity = pty::SerialConfig::Parity::Even;
+  if (text("parity") == QLatin1String("odd")) c.parity = pty::SerialConfig::Parity::Odd;
+  if (text("flow") == QLatin1String("hardware")) c.flow = pty::SerialConfig::Flow::Hardware;
+  if (text("flow") == QLatin1String("software")) c.flow = pty::SerialConfig::Flow::Software;
+  if (text("enter") == QLatin1String("lf")) c.enter = pty::SerialConfig::Enter::Lf;
+  if (text("enter") == QLatin1String("crlf")) c.enter = pty::SerialConfig::Enter::CrLf;
+  c.backspace_sends_ctrl_h = flag("backspaceCtrlH", c.backspace_sends_ctrl_h);
+  c.local_echo = flag("localEcho", c.local_echo);
+  c.implicit_cr = flag("implicitCr", c.implicit_cr);
+  c.auto_reconnect = flag("autoReconnect", c.auto_reconnect);
+
+  auto port = std::make_shared<pty::SerialPort>();
+  std::string error;
+  if (!port->open(c, &error)) return QString::fromStdString(error);
+  currentWorkspace()->newSerialTab(std::move(port));
+
+  serial_last_ = settings;
+  if (!serial_state_path_.isEmpty()) {
+    QDir().mkpath(QFileInfo(serial_state_path_).absolutePath());
+    QSaveFile file(serial_state_path_);
+    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+      file.write(QJsonDocument(QJsonObject::fromVariantMap(serial_last_)).toJson());
+      if (!file.commit()) qWarning("Prism: could not save the serial settings");
+    }
+  }
+  setSerialDialogOpen(false);
+  return {};
+}
+
+void AppController::setSerialStatePath(const QString& path) {
+  serial_state_path_ = path;
+  QFile file(path);
+  if (!file.open(QIODevice::ReadOnly)) return;
+  serial_last_ = QJsonDocument::fromJson(file.readAll()).object().toVariantMap();
+}
+
+// ---------------------------------------------------------------------------
+// SSH connections
+//
+// Connection details are private: nothing here is logged, and nothing is
+// written except by an explicit save.
+// ---------------------------------------------------------------------------
+
+namespace {
+
+session::SshProfile ssh_profile_from(const QVariantMap& map) {
+  auto text = [&](const char* key) { return map.value(QLatin1String(key)).toString().trimmed(); };
+  session::SshProfile p;
+  p.name = text("name");
+  p.host = text("host");
+  p.user = text("user");
+  const QString port = text("port");
+  if (!port.isEmpty() && port != QLatin1String("0")) {
+    bool ok = false;
+    p.port = port.toInt(&ok);
+    if (!ok || p.port == 0) p.port = -1;  // rejected by ssh_validate()
+  }
+  p.identity = text("identity");
+  p.jump = text("jump").remove(u' ');
+  p.forward_agent = map.value(QStringLiteral("forwardAgent")).toBool();
+  p.remote_clipboard = map.value(QStringLiteral("remoteClipboard")).toBool();
+  p.from_config = map.value(QStringLiteral("fromConfig")).toBool();
+  return p;
+}
+
+QVariantMap ssh_profile_map(const session::SshProfile& p) {
+  return {{QStringLiteral("name"), p.name},
+          {QStringLiteral("host"), p.host},
+          {QStringLiteral("user"), p.user},
+          {QStringLiteral("port"), p.port},
+          {QStringLiteral("identity"), p.identity},
+          {QStringLiteral("jump"), p.jump},
+          {QStringLiteral("forwardAgent"), p.forward_agent},
+          {QStringLiteral("remoteClipboard"), p.remote_clipboard},
+          {QStringLiteral("fromConfig"), p.from_config},
+          {QStringLiteral("target"), p.target()}};
+}
+
+}  // namespace
+
+void AppController::setSshDialogOpen(bool open) {
+  if (open) claimOverlay();
+  if (ssh_dialog_open_ == open) return;
+  ssh_dialog_open_ = open;
+  if (open) {
+    setPaletteOpen(false);
+    setSearchOpen(false);
+    setSettingsOpen(false);
+    setSerialDialogOpen(false);
+    clearPendingChords();
+  }
+  emit sshDialogOpenChanged();
+}
+
+QVariantList AppController::sshConnections() const {
+  QVariantList out;
+  if (const auto saved = session::load_ssh_profiles(ssh_state_path_)) {
+    for (const session::SshProfile& p : *saved) out.push_back(ssh_profile_map(p));
+  }
+  if (!ssh_config_dir_.isEmpty()) {
+    for (const QString& alias : session::ssh_config_hosts(ssh_config_dir_)) {
+      session::SshProfile p;
+      p.name = p.host = alias;
+      p.from_config = true;
+      out.push_back(ssh_profile_map(p));
+    }
+  }
+  return out;
+}
+
+QString AppController::sshStoreError() const {
+  QString error;
+  (void)session::load_ssh_profiles(ssh_state_path_, &error);
+  return error;
+}
+
+QString AppController::saveSshConnection(const QVariantMap& connection,
+                                         const QString& previousName) {
+  session::SshProfile p = ssh_profile_from(connection);
+  p.from_config = false;
+  if (p.name.isEmpty()) p.name = p.host.left(64);
+  if (const QString error = session::ssh_validate(p); !error.isEmpty()) return error;
+  if (ssh_state_path_.isEmpty()) return QStringLiteral("Saving connections is not available");
+  QString error;
+  auto saved = session::load_ssh_profiles(ssh_state_path_, &error);
+  if (!saved) return error;
+  auto named = [&](const QString& name) {
+    return std::find_if(saved->begin(), saved->end(),
+                        [&](const session::SshProfile& s) { return s.name == name; });
+  };
+  if (p.name != previousName && named(p.name) != saved->end()) {
+    return QStringLiteral("Another connection already has this name.");
+  }
+  if (const auto it = named(previousName); it != saved->end()) {
+    *it = p;
+  } else {
+    saved->push_back(p);
+  }
+  if (!session::save_ssh_profiles(ssh_state_path_, *saved, &error)) return error;
+  return {};
+}
+
+QString AppController::deleteSshConnection(const QString& name) {
+  QString error;
+  auto saved = session::load_ssh_profiles(ssh_state_path_, &error);
+  if (!saved) return error;
+  std::erase_if(*saved, [&](const session::SshProfile& s) { return s.name == name; });
+  if (!session::save_ssh_profiles(ssh_state_path_, *saved, &error)) return error;
+  return {};
+}
+
+QString AppController::connectSsh(const QVariantMap& connection) {
+  if (workspace_ == nullptr) return QStringLiteral("No workspace");
+  const session::SshProfile p = ssh_profile_from(connection);
+  if (const QString error = session::ssh_validate(p); !error.isEmpty()) return error;
+  if (!p.from_config && !p.identity.isEmpty()) {
+    const QString path = p.identity.startsWith(QLatin1String("~/"))
+                             ? QDir::homePath() + p.identity.mid(1)
+                             : p.identity;
+    if (!QFileInfo(path).isFile()) return QStringLiteral("The key file does not exist.");
+  }
+  const QString ssh = session::find_ssh();
+  if (ssh.isEmpty()) return QStringLiteral("The ssh client is not installed (OpenSSH).");
+  currentWorkspace()->newSshTab(p, ssh);
+  setSshDialogOpen(false);
+  return {};
 }
 
 // ---------------------------------------------------------------------------
@@ -408,6 +739,8 @@ void AppController::pasteFromClipboard() {
 void AppController::pasteText(const QString& text) {
   if (text.isEmpty() || workspace_ == nullptr) return;
   if (confirm_multiline_paste_ && text.contains(QLatin1Char('\n'))) {
+    claimOverlay();
+    paste_target_ = currentWorkspace()->activeSession();
     pending_paste_ = text;
     if (!has_pending_paste_) {
       has_pending_paste_ = true;
@@ -416,7 +749,7 @@ void AppController::pasteText(const QString& text) {
     emit multiLinePasteRequested(text);
     return;
   }
-  if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+  if (session::Session* s = currentWorkspace()->activeSession(); s != nullptr) {
     s->pasteFromText(text);
   }
 }
@@ -427,7 +760,7 @@ void AppController::acceptPendingPaste() {
   pending_paste_.clear();
   has_pending_paste_ = false;
   emit pendingPasteChanged();
-  if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+  if (session::Session* s = paste_target_.data(); s != nullptr) {
     s->pasteFromText(text);
   }
 }
@@ -446,66 +779,82 @@ void AppController::rejectPendingPaste() {
 void AppController::executeCommand(const QString& id) {
   if (workspace_ == nullptr) return;
   const QString cmd = id;
+  session::Workspace* const ws = currentWorkspace();
   if (cmd == QLatin1String("tab.new")) {
-    workspace_->newTab();
+    ws->newTab();
   } else if (cmd == QLatin1String("tab.close")) {
-    workspace_->closeTab(workspace_->activeTab());
+    ws->closeTab(ws->activeTab());
   } else if (cmd == QLatin1String("tab.next")) {
-    workspace_->nextTab();
+    ws->nextTab();
   } else if (cmd == QLatin1String("tab.prev")) {
-    workspace_->prevTab();
+    ws->prevTab();
   } else if (cmd == QLatin1String("tab.rename")) {
     // UI-level action (tab inline editor).
   } else if (cmd == QLatin1String("pane.splitRight")) {
-    workspace_->splitFocused(true);
+    ws->splitFocused(true);
   } else if (cmd == QLatin1String("pane.splitDown")) {
-    workspace_->splitFocused(false);
+    ws->splitFocused(false);
   } else if (cmd == QLatin1String("pane.close")) {
-    const std::uint32_t sid = workspace_->activeSessionId();
-    if (sid != 0) workspace_->closePane(sid);
+    const std::uint32_t sid = ws->activeSessionId();
+    if (sid != 0) ws->closePane(sid);
   } else if (cmd == QLatin1String("pane.zoom")) {
-    const std::uint32_t sid = workspace_->activeSessionId();
-    if (sid != 0) workspace_->zoomPane(sid);
+    const std::uint32_t sid = ws->activeSessionId();
+    if (sid != 0) ws->zoomPane(sid);
   } else if (cmd == QLatin1String("pane.focusLeft")) {
-    workspace_->focusDirection(0);
+    ws->focusDirection(0);
   } else if (cmd == QLatin1String("pane.focusRight")) {
-    workspace_->focusDirection(1);
+    ws->focusDirection(1);
   } else if (cmd == QLatin1String("pane.focusUp")) {
-    workspace_->focusDirection(2);
+    ws->focusDirection(2);
   } else if (cmd == QLatin1String("pane.focusDown")) {
-    workspace_->focusDirection(3);
+    ws->focusDirection(3);
   } else if (cmd == QLatin1String("pane.next")) {
-    workspace_->focusNextPane();
+    ws->focusNextPane();
   } else if (cmd == QLatin1String("window.new")) {
     (void)openWindow();
   } else if (cmd == QLatin1String("window.close")) {
     emit windowCloseRequested();
   } else if (cmd == QLatin1String("clipboard.copy")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->copySelection();
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->copySelection();
   } else if (cmd == QLatin1String("clipboard.paste")) {
+    if ((serial_dialog_open_ || ssh_dialog_open_) && overlayIsCurrent()) return;
     pasteFromClipboard();
   } else if (cmd == QLatin1String("clipboard.copyLastOutput")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->copyLastOutput();
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->copyLastOutput();
   } else if (cmd == QLatin1String("scroll.pageUp")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+    if (session::Session* s = ws->activeSession(); s != nullptr) {
       const int rows = s->snapshot() ? std::max(1, s->snapshot()->rows) : 24;
       s->scrollBy(rows);
     }
   } else if (cmd == QLatin1String("scroll.pageDown")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) {
+    if (session::Session* s = ws->activeSession(); s != nullptr) {
       const int rows = s->snapshot() ? std::max(1, s->snapshot()->rows) : 24;
       s->scrollBy(-rows);
     }
   } else if (cmd == QLatin1String("prompt.previous")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->jumpToPrompt(-1);
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->jumpToPrompt(-1);
   } else if (cmd == QLatin1String("prompt.next")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->jumpToPrompt(1);
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->jumpToPrompt(1);
+  } else if (cmd == QLatin1String("view.zoomIn")) {
+    zoomFont(1);
+  } else if (cmd == QLatin1String("view.zoomOut")) {
+    zoomFont(-1);
+  } else if (cmd == QLatin1String("view.zoomReset")) {
+    zoomFont(0);
+  } else if (cmd == QLatin1String("ssh.open")) {
+    openSshDialog();
+  } else if (cmd == QLatin1String("serial.new")) {
+    openSerialDialog();
+  } else if (cmd == QLatin1String("connection.toggle")) {
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->toggleConnection();
+  } else if (cmd == QLatin1String("serial.sendBreak")) {
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->sendBreak();
   } else if (cmd == QLatin1String("search.open")) {
     openSearch();
   } else if (cmd == QLatin1String("search.next")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->searchNext();
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->searchNext();
   } else if (cmd == QLatin1String("search.prev")) {
-    if (session::Session* s = workspace_->activeSession(); s != nullptr) s->searchPrevious();
+    if (session::Session* s = ws->activeSession(); s != nullptr) s->searchPrevious();
   } else if (cmd == QLatin1String("commandPalette.open")) {
     togglePalette();
   } else if (cmd == QLatin1String("settings.open")) {
@@ -542,7 +891,8 @@ QQuickView* AppController::createWindowForWorkspace(session::Workspace* ws, bool
     delete view;
     return nullptr;
   }
-  view->resize(960, 600);
+  view->resize(window_size_);
+  if (window_maximized_) view->setWindowStates(Qt::WindowMaximized);
   // No QWindow::setOpacity here: WindowEffects::apply (below) handles the
   // native path on X11, and QML applies opacity on Wayland where the
   // platform plugin would only warn. Calling it unconditionally printed
@@ -570,6 +920,11 @@ QQuickView* AppController::createWindowForWorkspace(session::Workspace* ws, bool
       const bool owns_workspace =
           owned != nullptr && owned != workspace_ && owned->parent() == this;
       windows_.erase(it);
+      // Hand over to a window that is left, dropping this one's overlays.
+      if (!windows_.empty() && owned == currentWorkspace()) {
+        setCurrentWorkspace(windows_.back().workspace.data());
+      }
+      if (!windows_.empty() && owned == overlayWorkspace()) claimOverlay();
       if (owns_workspace) delete owned;
       break;
     }
@@ -583,10 +938,28 @@ QQuickView* AppController::createWindowForWorkspace(session::Workspace* ws, bool
   return view;
 }
 
-QWindow* AppController::openWindow() {
-  if (workspace_ == nullptr) return nullptr;
+std::vector<session::Workspace*> AppController::workspaces() const {
+  std::vector<session::Workspace*> out;
+  if (workspace_ != nullptr) out.push_back(workspace_);
+  for (const auto& entry : windows_) {
+    if (entry.workspace != nullptr && entry.workspace != workspace_) {
+      out.push_back(entry.workspace.data());
+    }
+  }
+  return out;
+}
+
+session::Workspace* AppController::newWindowWorkspace() {
   auto* ws = new session::Workspace(this);
   ws->setDefaultProfile(workspace_->defaultProfile());
+  ws->setShellIntegration(workspace_->shellIntegration());
+  ws->setTerminalSettings(workspace_->terminalSettings());
+  return ws;
+}
+
+QWindow* AppController::openWindow() {
+  if (workspace_ == nullptr) return nullptr;
+  auto* ws = newWindowWorkspace();
   ws->newTab();
   QQuickView* view = createWindowForWorkspace(ws, false);
   if (view == nullptr) {
@@ -599,10 +972,9 @@ QWindow* AppController::openWindow() {
 
 void AppController::detachTabToNewWindow(int tabIndex) {
   if (workspace_ == nullptr) return;
-  auto handle = workspace_->takeTab(tabIndex);
+  auto handle = currentWorkspace()->takeTab(tabIndex);
   if (!handle) return;
-  auto* ws = new session::Workspace(this);
-  ws->setDefaultProfile(workspace_->defaultProfile());
+  auto* ws = newWindowWorkspace();
   if (!ws->adoptTab(std::move(*handle))) {
     delete ws;
     return;

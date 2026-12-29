@@ -3,6 +3,7 @@
 // config/theme, motion/accessibility, Omarchy integration and CLI/IPC).
 #include <QCoreApplication>
 #include <QDebug>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
@@ -183,6 +184,7 @@ int main(int argc, char** argv) {
     return QString::fromStdString(resolved.font_family.empty() ? cfg.appearance.font_family
                                                                : resolved.font_family);
   };
+  prism::app::AppController* windows = nullptr;  // set once the controller exists
   auto apply_session_settings = [&](std::uint64_t serial) {
     const auto& cfg = config_store.config();
     auto resolved = resolve_app_profile(cfg, nullptr);
@@ -193,6 +195,13 @@ int main(int argc, char** argv) {
     settings.theme = resolve_current_theme(cfg);
     settings.theme_serial = serial;
     workspace.applyShellIntegration(settings);
+    if (windows != nullptr) {
+      for (prism::session::Workspace* ws : windows->workspaces()) {
+        if (ws == &workspace) continue;
+        if (resolved) ws->setDefaultProfile(resolved->pty);
+        ws->applyShellIntegration(settings);
+      }
+    }
     return resolved;
   };
 
@@ -221,6 +230,7 @@ int main(int argc, char** argv) {
   if (!restored) workspace.newTab();
 
   prism::app::AppController controller(&workspace);
+  windows = &controller;
   prism::app::SettingsController settings_controller(&config_store);
   controller.setSettingsController(&settings_controller);
 
@@ -263,6 +273,15 @@ int main(int argc, char** argv) {
     apply_config();
   });
 
+  controller.setWindowStatePath(
+      QFileInfo(state_path).dir().filePath(QStringLiteral("window.json")));
+
+  controller.setSerialStatePath(
+      QFileInfo(state_path).dir().filePath(QStringLiteral("serial.json")));
+
+  controller.setSshStatePath(QFileInfo(state_path).dir().filePath(QStringLiteral("ssh.json")));
+  controller.setSshConfigDir(QDir::homePath() + QStringLiteral("/.ssh"));
+
   QQuickView* view = controller.createWindowForWorkspace(&workspace, true);
   if (view == nullptr) return 1;
 
@@ -304,7 +323,10 @@ int main(int argc, char** argv) {
   QObject::connect(&controller, &prism::app::AppController::quitRequested, &app,
                    &QCoreApplication::quit, Qt::QueuedConnection);
   QObject::connect(&app, &QCoreApplication::aboutToQuit, &app,
-                   [&workspace, state_path]() { (void)workspace.saveToFile(state_path); });
+                   [&workspace, &controller, state_path]() {
+                     (void)workspace.saveToFile(state_path);
+                     controller.saveWindowState();
+                   });
 
   return app.exec();
 }

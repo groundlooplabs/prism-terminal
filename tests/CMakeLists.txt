@@ -82,6 +82,18 @@ prism_add_qt_test(test_session
   LIBS prism::session prism::pty prism::vtcore Qt6::Core Qt6::Gui
   TIMEOUT 180)
 
+# Serial port tests (a pseudo-terminal stands in for the line)
+prism_add_qt_test(test_serial
+  SOURCES unit/test_serial.cpp
+  LIBS prism::session prism::pty prism::vtcore prism::layout Qt6::Core Qt6::Gui util
+  TIMEOUT 60)
+
+# SSH connection tests (a script stands in for the client)
+prism_add_qt_test(test_ssh
+  SOURCES unit/test_ssh.cpp
+  LIBS prism::session prism::pty prism::vtcore prism::layout Qt6::Core Qt6::Gui
+  TIMEOUT 60)
+
 # Font engine tests (T2.2)
 prism_add_test(test_font SOURCES render/test_font.cpp LIBS prism::font)
 target_compile_definitions(test_font PRIVATE
@@ -129,7 +141,7 @@ prism_add_qt_test(test_shell
   SOURCES ui/test_shell.cpp
   LIBS prism::app_core prism::qml prism::render prism::session prism::config
        prism::pty prism::vtcore prism::layout prism::font prism::theme
-       Qt6::Quick Qt6::Gui Qt6::Core Qt6::Qml Qt6::Test
+       Qt6::Quick Qt6::Gui Qt6::Core Qt6::Qml Qt6::Test util
   TIMEOUT 240)
 set_tests_properties(test_shell PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QSG_RENDER_LOOP=basic;QT_QUICK_BACKEND=opengl;QSG_RHI_BACKEND=opengl;XDG_RUNTIME_DIR=/tmp;QT_LOGGING_RULES=qt.qpa.*=false;LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")

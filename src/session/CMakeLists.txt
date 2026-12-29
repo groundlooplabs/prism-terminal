@@ -8,6 +8,7 @@ add_library(prism_session STATIC
   src/selection.cpp
   src/search.cpp
   src/session.cpp
+  src/ssh.cpp
   src/workspace.cpp
 )
 add_library(prism::session ALIAS prism_session)

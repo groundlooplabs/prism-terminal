@@ -315,6 +315,48 @@ Enable the repository hooks once per clone:
 git config core.hooksPath .githooks
 ```
 
+## Serial console
+
+`Ctrl+Shift+S` (or "New serial connection" in the command palette) opens the
+connection dialog. Detected ports are listed and refreshed while it is open; any
+other path can be typed. Defaults are 115200 8N1 without flow control, and the
+last successful settings are remembered.
+
+| Shortcut       | Action                          |
+|----------------|---------------------------------|
+| `Ctrl+Shift+S` | New serial connection           |
+| `Ctrl+Shift+R` | Disconnect or reconnect         |
+| `Ctrl+Shift+B` | Send break                      |
+
+Serial tabs are not reopened at the next launch. To open a port without root,
+your user must be in the group that owns it (`uucp` on Arch, `dialout` on
+Debian, Ubuntu and Fedora).
+
+## SSH connections
+
+`Ctrl+Shift+H` (or "SSH connections" in the command palette) opens the
+connection manager. It lists your saved connections and the `Host` aliases in
+`~/.ssh/config`; `Ctrl+Shift+R` disconnects or reconnects the focused one.
+Prism runs the system `ssh` client, so your config, agent, known hosts and host
+key checks work as usual.
+
+What happens to sensitive data:
+
+- **Secrets.** There is no password field. `ssh` prompts in the terminal, and
+  a key is referred to by its path only.
+- **Saved connections.** Only what you explicitly save goes to
+  `~/.local/state/prism/ssh.json` (mode `0600`, not encrypted): name, host,
+  user, port, key path, jump host and the two options below.
+- **Session restore.** SSH tabs and panes are never written to the session file.
+- **The server.** It cannot read your clipboard, and can set it only if you
+  allow that for the connection (needed for copying from remote tmux or
+  Neovim). Directories it reports are ignored.
+- **Agent forwarding** is off unless enabled, and the status bar says when it is
+  on. Hosts from `~/.ssh/config` follow that file instead.
+- **Process list.** As with `ssh` typed in a shell, other users of this machine
+  may see the host, user and key path with `ps`. Use a `~/.ssh/config` alias if
+  that matters.
+
 ## Install
 
 Packages (x86_64) are on the
@@ -341,7 +383,7 @@ cmake --build build/release
 cmake --install build/release --prefix /usr
 ```
 
-To build an Arch package from a checkout, create `prism-0.8.2.tar.gz` next to
+To build an Arch package from a checkout, create `prism-0.9.0.tar.gz` next to
 `packaging/PKGBUILD` and run `makepkg -si` there (or use
 `tests/install/arch/run.sh` in a clean Arch container).
 

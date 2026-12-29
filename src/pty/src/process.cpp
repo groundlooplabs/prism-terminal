@@ -275,6 +275,11 @@ bool Process::spawn(const Profile& profile, int rows, int cols, std::string* err
     for (auto& a : args) argv.push_back(a.data());
     argv.push_back(nullptr);
 
+    // Other panes' pty masters and the app's sockets must not reach the child:
+    // a master gives access to that pane's input and output. FD_CLOEXEC alone
+    // leaves a window when two sessions spawn at once.
+    (void)::close_range(3, ~0U, 0);
+
     ::execvp(shell.c_str(), argv.data());
     ::_exit(127);
   }
